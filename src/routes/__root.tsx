@@ -12,7 +12,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Star, Wallet, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import appCss from "../styles.css?url";
@@ -293,26 +293,36 @@ function GlobalFeedBanner() {
 
 function IntroSplash() {
   const [visible, setVisible] = useState(true);
+  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setVisible(false), 4500);
-    return () => window.clearTimeout(timeout);
-  }, []);
+    if (!visible) return;
+    const duration = 4500;
+    const start = performance.now();
+    let frame = 0;
+    let hideTimer = 0;
+    const tick = (now: number) => {
+      const pct = Math.min(100, ((now - start) / duration) * 100);
+      setProgress(pct);
+      if (pct < 100) {
+        frame = window.requestAnimationFrame(tick);
+      } else {
+        hideTimer = window.setTimeout(() => setVisible(false), 350);
+      }
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(hideTimer);
+    };
+  }, [visible]);
 
   if (!visible) return null;
 
   return (
     <div className="fixed inset-0 z-[200] overflow-hidden bg-[#080607]" role="dialog" aria-label="Bienvenida a Cupido Leudy">
-      <video
-        src="/intro-cupido.mp4"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        className="absolute inset-0 size-full object-cover opacity-70"
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/25 to-black/85" />
+      <img src="/splash-cupido.png" alt="" className="absolute inset-0 size-full object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/85" />
       <button
         type="button"
         onClick={() => setVisible(false)}
@@ -320,15 +330,12 @@ function IntroSplash() {
       >
         Saltar
       </button>
-      <div className="absolute inset-0 z-0 flex flex-col items-center justify-center gap-6 text-white">
-        <div className="relative grid size-24 place-items-center rounded-[1.75rem] border border-amber-200/25 bg-black/45 shadow-[0_20px_80px_-20px_rgba(244,63,94,0.75)] backdrop-blur-xl">
-          <span className="absolute inset-0 rounded-[1.75rem] animate-pulse-glow" />
-          <Wallet className="size-11 text-amber-100" strokeWidth={1.6} />
-          <Star className="absolute left-1/2 top-0 size-9 animate-splash-star fill-amber-200 text-amber-100 drop-shadow-[0_0_16px_rgba(251,191,36,0.95)]" />
+      <div className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+2rem)] z-10 mx-auto w-[min(88vw,26rem)] px-2">
+        <p className="mb-2 text-center text-xs font-semibold tracking-wide text-white/90 drop-shadow">Cargando juegos, videos y premios...</p>
+        <div className="h-2 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full rounded-full bg-[#FACC15] transition-[width] duration-150 ease-out" style={{ width: `${progress}%` }} />
         </div>
-        <div className="text-center">
-          <p className="font-display text-2xl text-white drop-shadow-lg">Bienvenido a Cupido Leudy ❤️</p>
-        </div>
+        <p className="mt-1.5 text-center text-[11px] font-medium text-white/70">{Math.round(progress)}%</p>
       </div>
     </div>
   );

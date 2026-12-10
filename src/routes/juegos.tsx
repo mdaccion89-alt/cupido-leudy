@@ -16,6 +16,7 @@ export const Route = createFileRoute("/juegos")({
 
 type RpcResult = { data: number | null; error: { message: string; code?: string } | null };
 type TransparencyRow = { kind?: string | null; amount?: number | string | null; label?: string | null; masked_user?: string | null; created_at?: string | null };
+type AccountCache = { balance: number } & Record<string, unknown>;
 
 const rpcClient = supabase as unknown as {
   rpc: (name: string, args?: Record<string, unknown>) => Promise<RpcResult>;
@@ -47,13 +48,13 @@ function JuegosPage() {
         ? "∞"
         : account.balance.toLocaleString("es");
 
-  const refresh = () => {
-    void account.refresh();
+  const refresh = async () => {
     if (account.userId) {
       void queryClient.invalidateQueries({ queryKey: ["account", account.userId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", account.userId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-transparency"] });
     }
+    await account.refresh();
   };
 
   const play = async (game: string, payload: Record<string, unknown> = {}) => {
@@ -82,9 +83,19 @@ function JuegosPage() {
       }
       const coins = Number(data ?? 0);
       setLastReward({ game, coins });
-      if (coins > 0) toast.success(`¡Ganaste +${coins} monedas!`);
-      else toast.info("Esta vez no hubo monedas. ¡Intenta de nuevo!");
-      refresh();
+      if (coins > 0) {
+        toast.success(`¡Ganaste +${coins} monedas!`);
+        if (account.userId) {
+          queryClient.setQueryData<AccountCache>(["account", account.userId], (current) =>
+            current
+              ? { ...current, balance: current.balance === -1 ? -1 : (Number(current.balance) || 0) + coins }
+              : current,
+          );
+        }
+      } else {
+        toast.info("Esta vez no hubo monedas. ¡Intenta de nuevo!");
+      }
+      await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo jugar. Inténtalo de nuevo.");
     } finally {

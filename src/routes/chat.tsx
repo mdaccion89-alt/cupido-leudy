@@ -4,40 +4,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Ban,
-  Coffee,
   Copy,
-  CreditCard,
   Dices,
-  Flame,
   Forward,
-  Gift,
   Flag,
-  FlipHorizontal,
   Search,
-  History,
   ImagePlus,
   Loader2,
   Mic,
-  MicOff,
   MessageCircle,
-  Phone,
-  PhoneOff,
   Pencil,
-  Play,
   Reply,
   Send,
-  SkipForward,
   Square,
   Trash2,
-  Video,
+  UserMinus,
+  UserPlus,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
-import { GiftGrid } from "@/components/cupido/gift-grid";
 import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
-import { PayPalCheckoutButtons } from "@/components/cupido/paypal-checkout-buttons";
-import { PayPalCheckoutScreen } from "@/components/cupido/paypal-checkout-screen";
 import { GranLigaStar, VerifiedBadge } from "@/components/cupido/verified-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -48,23 +35,14 @@ import { NotificationBell } from "@/components/cupido/notification-bell";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
-import { CREDIT_PACKAGES } from "@/lib/credits";
 import { hideFeedBanner, isNativeAds, showFeedBanner } from "@/lib/admob";
-import { loadPaypalClientId } from "@/lib/paypal-public";
-import { getPaypalCheckoutConfig } from "@/lib/payments.functions";
 import { notifyUser, SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { blockUser, fetchBlockedUserIds, reportUser } from "@/lib/safety";
-import { playCupidoSound, startCupidoRingtone } from "@/lib/cupido-sounds";
+import { playCupidoSound } from "@/lib/cupido-sounds";
 import { mediaPermissionMessage, requestNativeMediaPermissions } from "@/lib/native-media-permissions";
-import { useAndroidBackDismiss } from "@/hooks/use-android-back-dismiss";
 import { useGiftCatalog } from "@/lib/gift-catalog";
 import {
-  CALL_COSTS,
-  callErrorMessage,
-  canSendGift,
-  canStartCall,
   GIFTS,
-  giftErrorMessage,
   readableErrorMessage,
   type Gift as GiftItem,
 } from "@/lib/cupido";
@@ -120,25 +98,6 @@ type ConversationPreview = Pick<ChatMessage, "sender_id" | "body" | "audio_path"
 
 type WelcomeInboxMessage = { id: string; title: string; body: string; created_at: string };
 
-type CupidoCall = {
-  id: string;
-  caller_id: string;
-  callee_id: string;
-  mode: "hot" | "cafe";
-  video?: boolean;
-  status: "ringing" | "active" | "ended" | "rejected";
-  credits_spent: number;
-};
-
-type ActiveCall = {
-  id: string;
-  mode: "hot" | "cafe";
-  otherId: string;
-  otherName: string;
-  role: "caller" | "callee";
-  video: boolean;
-};
-
 const ICEBREAKER_QUESTIONS = [
   "¿Qué plan sencillo te mejora cualquier día?",
   "¿Qué canción pondrías para empezar un viaje?",
@@ -147,23 +106,8 @@ const ICEBREAKER_QUESTIONS = [
   "¿Qué habilidad te gustaría aprender este año?",
 ];
 
-type SignalPayload =
-  | { kind: "offer"; sdp: RTCSessionDescriptionInit }
-  | { kind: "answer"; sdp: RTCSessionDescriptionInit }
-  | { kind: "ice-candidate"; candidate: RTCIceCandidateInit };
-
 function actionErrorMessage(error: unknown, fallback: string): string {
   return readableErrorMessage(error, fallback);
-}
-
-function isGiftBalanceInsufficientError(error: unknown): boolean {
-  const message = readableErrorMessage(error, "").toLowerCase();
-  return message.includes("insufficient") || message.includes("insuficiente") || message.includes("purchase_required");
-}
-
-function packageForGift(gift: GiftItem, balance: number, hasPurchased: boolean) {
-  const shortage = Math.max(gift.credits - balance, hasPurchased ? 0 : 1);
-  return CREDIT_PACKAGES.find((pack) => pack.credits >= shortage) ?? CREDIT_PACKAGES[CREDIT_PACKAGES.length - 1];
 }
 
 function formatConversationTime(timestamp: string): string {
@@ -192,14 +136,10 @@ function ChatPage() {
   const account = useAccount();
   const giftCatalog = useGiftCatalog();
   const viewerId = session?.user.id ?? null;
-  const { userId: searchUserId, startVideo: startVideoOnOpen, roulette, openGift } = Route.useSearch();
+  const { userId: searchUserId } = Route.useSearch();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [giftOpen, setGiftOpen] = useState(false);
-  const [paypalCheckoutOpen, setPaypalCheckoutOpen] = useState(false);
   const [adOpen, setAdOpen] = useState(false);
-  const [pendingGiftPurchase, setPendingGiftPurchase] = useState<GiftItem | null>(null);
-  const [giftBalanceInsufficient, setGiftBalanceInsufficient] = useState(false);
   const [selectedChatGift, setSelectedChatGift] = useState<{ gift: GiftItem; mine: boolean; sender: string; recipient: string } | null>(null);
   const systemInbox = useQuery({
     queryKey: ["cupido-system-inbox", viewerId],
@@ -212,18 +152,6 @@ function ChatPage() {
       return (data ?? []) as WelcomeInboxMessage[];
     },
   });
-  const closeGiftPanel = () => {
-    if (paypalCheckoutOpen) {
-      setPaypalCheckoutOpen(false);
-      return;
-    }
-    setPaypalCheckoutOpen(false);
-    setGiftOpen(false);
-    setPendingGiftPurchase(null);
-    setGiftBalanceInsufficient(false);
-  };
-  useAndroidBackDismiss(giftOpen && !paypalCheckoutOpen, closeGiftPanel);
-  useAndroidBackDismiss(giftOpen && paypalCheckoutOpen, () => setPaypalCheckoutOpen(false));
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(searchUserId));
   const mobileBannerSuppressed = useRef(false);
@@ -242,8 +170,6 @@ function ChatPage() {
   const [chatSearch, setChatSearch] = useState("");
   const [welcomeExpanded, setWelcomeExpanded] = useState(false);
   const [otherTyping, setOtherTyping] = useState(false);
-  const [call, setCall] = useState<ActiveCall | null>(null);
-  const [incoming, setIncoming] = useState<{ call: CupidoCall; profile: ChatProfile | null } | null>(null);
   const openedRef = useRef<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -251,7 +177,6 @@ function ChatPage() {
   const recordingStartedAtRef = useRef(0);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const startVideoAttemptRef = useRef<string | null>(null);
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
 
@@ -288,16 +213,6 @@ function ChatPage() {
       void showFeedBanner("messages");
     }
   }, [mobileShowChat]);
-
-  const paypalConfig = useQuery({
-    queryKey: ["paypal-checkout-config"],
-    enabled: Boolean(giftOpen && pendingGiftPurchase),
-    queryFn: async () => {
-      const config = await getPaypalCheckoutConfig();
-      return { ...config, clientId: await loadPaypalClientId(config.clientId) };
-    },
-    staleTime: 30_000,
-  });
 
   const conversations = useQuery({
     queryKey: ["cupido-conversations", viewerId],
@@ -507,28 +422,6 @@ function ChatPage() {
     [conversations.data, activeId],
   );
 
-  const privateCallPrice = useQuery({
-    queryKey: ["cupido-private-call-price", activeConversation?.other?.id],
-    enabled: Boolean(activeConversation?.other?.id),
-    queryFn: async () => {
-      const { data, error } = await supabase.from("cupido_public_profiles").select("call_minute_price").eq("id", activeConversation!.other!.id).maybeSingle();
-      if (error) throw error;
-      return Number(data?.call_minute_price ?? CALL_COSTS.cafe);
-    },
-    staleTime: 30_000,
-  });
-
-  useEffect(() => {
-    const calleeId = activeConversation?.other?.id;
-    if (!calleeId) return;
-    const channel = supabase.channel(`cupido-private-call-price-${calleeId}`, { config: { broadcast: { self: false } } })
-      .on("broadcast", { event: "price-updated" }, () => {
-        void queryClient.invalidateQueries({ queryKey: ["cupido-private-call-price", calleeId] });
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [activeConversation?.other?.id, queryClient]);
-
   const messages = useQuery({
     queryKey: ["cupido-messages", activeId],
     enabled: Boolean(activeId),
@@ -625,67 +518,6 @@ function ChatPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.data]);
-
-  useEffect(() => {
-    if (!viewerId) return;
-    const channel = supabase
-      .channel((`cupido-incoming-${viewerId}`) + "-" + crypto.randomUUID())
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "cupido_calls", filter: `callee_id=eq.${viewerId}` },
-        (payload) => {
-          const row = payload.new as CupidoCall;
-          if (row.status !== "ringing" || call) return;
-          void (async () => {
-            const { data } = await supabase
-              .from("cupido_public_profiles")
-              .select("id,display_name,avatar_url,is_verified_blue,is_gran_liga")
-              .eq("id", row.caller_id)
-              .maybeSingle();
-            setIncoming({ call: row, profile: (data as ChatProfile | null) ?? null });
-          })();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "cupido_calls", filter: `callee_id=eq.${viewerId}` },
-        (payload) => {
-          const row = payload.new as CupidoCall;
-          if (row.status !== "ringing") setIncoming((current) => (current?.call.id === row.id ? null : current));
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [viewerId, call]);
-
-  useEffect(() => {
-    if (!incoming) return;
-    return startCupidoRingtone("incoming-call", viewerId);
-  }, [incoming?.call.id, viewerId]);
-
-  useEffect(() => {
-    if (!call) return;
-    const channel = supabase
-      .channel((`cupido-call-status-${call.id}`) + "-" + crypto.randomUUID())
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "cupido_calls", filter: `id=eq.${call.id}` },
-        (payload) => {
-          const row = payload.new as CupidoCall;
-          if (row.status === "rejected" || row.status === "ended") {
-            setCall(null);
-            setIncoming(null);
-            toast.info(row.status === "rejected" ? "La llamada fue rechazada." : "La llamada terminó.");
-          }
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [call]);
 
   const sendMessage = useMutation({
     mutationFn: async (body: string) => {
@@ -952,83 +784,6 @@ function ChatPage() {
     if (photoInputRef.current) photoInputRef.current.value = "";
   };
 
-  const startCall = useMutation({
-    mutationFn: async ({ mode, video = false }: { mode: "hot" | "cafe"; video?: boolean }) => {
-      if (!activeConversation?.other) throw new Error("Elige una conversación.");
-      if (!canStartCall(mode, account, privateCallPrice.data ?? CALL_COSTS[mode]))
-        throw new Error(
-          account.hasPurchased || account.isInfiniteCreditsAdmin
-            ? "No tienes monedas brillantes suficientes."
-            : "Las llamadas requieren una recarga real confirmada.",
-        );
-      const { data, error } = await supabase.rpc("cupido_start_call", {
-        _callee: activeConversation.other.id,
-        _mode: mode,
-        _video: video,
-      });
-      if (error) throw error;
-      return {
-        id: data as string,
-        mode,
-        otherId: activeConversation.other.id,
-        otherName: activeConversation.other.display_name,
-        role: "caller" as const,
-        video,
-      };
-    },
-    onSuccess: (data) => setCall(data),
-    onError: (error) =>
-      toast.error(callErrorMessage(error, "No se pudo iniciar la llamada.")),
-  });
-
-  useEffect(() => {
-    if (!startVideoOnOpen || !searchUserId || account.loading || call || !activeConversation || activeConversation.other?.id !== searchUserId) return;
-    const key = `${viewerId}:${searchUserId}`;
-    if (startVideoAttemptRef.current === key) return;
-    startVideoAttemptRef.current = key;
-    startCall.mutate({ mode: "cafe", video: true });
-  }, [account.loading, activeConversation, call, searchUserId, startCall, startVideoOnOpen, viewerId]);
-
-  useEffect(() => {
-    if (openGift && activeConversation?.other?.id === searchUserId) setGiftOpen(true);
-  }, [activeConversation?.other?.id, openGift, searchUserId]);
-
-  const skipToNextOnlineCall = async () => {
-    if (!call) return;
-    const candidates = (onlineContacts.data ?? []).filter((person) => person.id !== call.otherId);
-    await supabase.rpc("cupido_end_call", { _id: call.id, _status: "ended" });
-    setCall(null);
-    if (!candidates.length) {
-      toast.info(roulette ? "No hay más personas conectadas. Vuelve a intentarlo en unos instantes." : "No hay otra persona conectada para la siguiente llamada.");
-      return;
-    }
-    const next = candidates[Math.floor(Math.random() * candidates.length)];
-    if (!next) return;
-    void navigate({ to: "/chat", search: { userId: next.id, startVideo: true, roulette: true } });
-  };
-
-  const reportActiveCall = async () => {
-    if (!call) return;
-    try {
-      await reportUser(call.otherId, "Reporte enviado durante una videollamada");
-      toast.success("Reporte enviado al equipo de seguridad.");
-    } catch (error) {
-      toast.error(actionErrorMessage(error, "No se pudo enviar el reporte."));
-    }
-  };
-
-  const blockActiveCall = async () => {
-    if (!call) return;
-    try {
-      await blockUser(call.otherId);
-      await supabase.rpc("cupido_end_call", { _id: call.id, _status: "ended" });
-      setCall(null);
-      toast.success("Usuario bloqueado y llamada finalizada.");
-    } catch (error) {
-      toast.error(actionErrorMessage(error, "No se pudo bloquear al usuario."));
-    }
-  };
-
   const reportConversationUser = async () => {
     const target = activeConversation?.other;
     if (!target) return;
@@ -1060,85 +815,29 @@ function ChatPage() {
     }
   };
 
-  const sendGift = useMutation({
-    mutationFn: async (gift: GiftItem) => {
-      if (!activeId || !viewerId) throw new Error("Abre una conversación antes de enviar un regalo.");
-      if (!activeConversation?.other) throw new Error("Elige una conversación.");
-      if (!canSendGift(gift, account))
-        throw new Error(
-          account.isInfiniteCreditsAdmin ? "No tienes monedas brillantes suficientes." : account.hasPurchased
-            ? "INSUFFICIENT_CREDITS"
-            : "PURCHASE_REQUIRED",
-        );
-      const { error } = await supabase.rpc("cupido_transfer_gift", {
-        _receiver: activeConversation.other.id,
-        _gift_id: gift.id,
-        _room: null,
-      });
-      if (error) throw error;
-      const { error: messageError } = await supabase.from("cupido_messages").insert({
-        conversation_id: activeId,
-        sender_id: viewerId,
-        body: `[[cupido-gift:${gift.id}]]`,
-      });
-      if (messageError) console.error("[chat] El regalo se envió pero no se pudo guardar su mensaje en el chat.", messageError);
-      return { receiverId: activeConversation.other.id, transcriptSaved: !messageError };
-    },
-    onSuccess: ({ receiverId, transcriptSaved }) => {
-      account.refresh();
-      setPendingGiftPurchase(null);
-      setGiftBalanceInsufficient(false);
-      setGiftOpen(false);
-      toast.success("Regalo enviado ❤️ Su valor ya es saldo retirable.");
-      if (!transcriptSaved) toast.info("El regalo sí se envió; no pudimos mostrarlo en el historial del chat.");
-      void queryClient.invalidateQueries({ queryKey: ["cupido-messages", activeId] });
-      void queryClient.invalidateQueries({ queryKey: ["cupido-notifications", receiverId] });
-    },
-    onError: (error, gift) => {
-      console.error("[chat] No se pudo enviar el regalo.", error);
-      if (isGiftBalanceInsufficientError(error)) {
-        setPendingGiftPurchase(gift);
-        setGiftBalanceInsufficient(true);
-        setGiftOpen(true);
-        void account.refresh();
-        return;
+  const isFollowingActive = Boolean(activeConversation?.other && followedContacts.data?.has(activeConversation.other.id));
+
+  const toggleFollowConversation = useMutation({
+    mutationFn: async () => {
+      const target = activeConversation?.other;
+      if (!viewerId || !target) throw new Error("Elige una conversación.");
+      if (target.id === viewerId) throw new Error("No puedes seguirte a ti mismo.");
+      if (followedContacts.data?.has(target.id)) {
+        const { error } = await supabase.from("follows").delete().eq("follower_id", viewerId).eq("following_id", target.id);
+        if (error) throw error;
+        return false;
       }
-      toast.error(giftErrorMessage(error, "No se pudo registrar el regalo. Comprueba tu saldo e inténtalo otra vez."));
+      const { error } = await supabase.from("follows").insert({ follower_id: viewerId, following_id: target.id });
+      if (error) throw error;
+      return true;
     },
+    onSuccess: (following) => {
+      toast.success(following ? "Ahora sigues a esta persona." : "Dejaste de seguir a esta persona.");
+      void queryClient.invalidateQueries({ queryKey: ["cupido-chat-followed", viewerId] });
+      if (activeConversation?.other?.id) void queryClient.invalidateQueries({ queryKey: ["cupido-profile", activeConversation.other.id] });
+    },
+    onError: (error) => toast.error(actionErrorMessage(error, "No se pudo actualizar el seguimiento.")),
   });
-
-  const selectGift = (gift: GiftItem) => {
-    if (account.loading || account.balanceUnavailable) return;
-    if (!canSendGift(gift, account)) {
-      setPendingGiftPurchase(gift);
-      setGiftBalanceInsufficient(true);
-      setGiftOpen(true);
-      return;
-    }
-    setPendingGiftPurchase(null);
-    setGiftBalanceInsufficient(false);
-    sendGift.mutate(gift);
-  };
-
-  const answerCall = async (accept: boolean) => {
-    if (!incoming) return;
-    const { error } = await supabase.rpc("cupido_answer_call", { _id: incoming.call.id, _accept: accept });
-    if (error) {
-      toast.error("No se pudo responder la llamada.");
-      return;
-    }
-    if (accept) {
-      setCall({
-        id: incoming.call.id,
-        mode: incoming.call.mode,
-        otherId: incoming.call.caller_id,
-        otherName: incoming.profile?.display_name ?? "Alguien",
-        role: "callee",
-        video: Boolean(incoming.call.video),
-      });
-    }
-    setIncoming(null);
-  };
 
   if (authLoading) {
     return <div className="flex min-h-[60vh] items-center justify-center text-muted-foreground">Cargando chat…</div>;
@@ -1333,34 +1032,17 @@ function ChatPage() {
                   <CoinIcon className="size-4" />
                   {account.loading ? "..." : account.balanceUnavailable ? "—" : account.balance === Infinity ? "∞" : account.balance.toLocaleString("es")}
                 </span>
-                <Button size="sm" variant="outline" onClick={() => setGiftOpen(true)} className="gap-1">
-                  <Gift className="h-4 w-4" /> Regalar
-                </Button>
                 <Button
+                  type="button"
                   size="sm"
-                  variant="outline"
-                  onClick={() => startCall.mutate({ mode: "cafe" })}
-                  disabled={startCall.isPending}
-                  title={`${privateCallPrice.data ?? CALL_COSTS.cafe} monedas brillantes por minuto`}
+                  variant={isFollowingActive ? "secondary" : "outline"}
+                  onClick={() => toggleFollowConversation.mutate()}
+                  disabled={toggleFollowConversation.isPending}
+                  aria-pressed={isFollowingActive}
+                  className="gap-1"
                 >
-                  <Coffee /> Café · {privateCallPrice.data ?? CALL_COSTS.cafe}/min
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => startCall.mutate({ mode: "hot" })}
-                  disabled={startCall.isPending}
-                  title={`${privateCallPrice.data ?? CALL_COSTS.hot} monedas brillantes por minuto`}
-                >
-                  <Flame /> Hot · {privateCallPrice.data ?? CALL_COSTS.hot}/min
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => startCall.mutate({ mode: "cafe", video: true })}
-                  disabled={startCall.isPending}
-                  title={`${privateCallPrice.data ?? CALL_COSTS.cafe} monedas brillantes por minuto`}
-                >
-                  <Video /> Video · {privateCallPrice.data ?? CALL_COSTS.cafe}/min
+                  {isFollowingActive ? <UserMinus className="size-4" /> : <UserPlus className="size-4" />}
+                  <span className="hidden sm:inline">{isFollowingActive ? "Siguiendo" : "Seguir"}</span>
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => void reportConversationUser()} aria-label="Reportar usuario del chat">
                   <Flag className="size-4" /> <span>Reportar</span>
@@ -1427,7 +1109,7 @@ function ChatPage() {
               </div>
 
               <div className="border-t border-white/10 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                <p className="mb-2 text-center text-[11px] text-muted-foreground">Mensajes de texto, notas de voz y fotos son gratis. Las llamadas privadas cuestan monedas.</p>
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">Mensajes de texto, notas de voz y fotos son gratis.</p>
                 {(replyTarget || editingMessage) && <div className="mb-2 flex items-center gap-2 rounded-lg border border-pink-300/20 bg-pink-500/10 px-3 py-2 text-xs"><span className="min-w-0 flex-1 truncate">{editingMessage ? "Editando mensaje" : `Respondiendo a ${replyTarget?.sender_id === viewerId ? "ti" : activeConversation.other?.display_name}: ${replyTarget?.body}`}</span><button type="button" onClick={() => { setReplyTarget(null); setEditingMessage(null); setText(""); }} aria-label="Cancelar respuesta o edición"><X className="size-4" /></button></div>}
                 <div className="flex min-w-0 items-center gap-2">
                   {recording || voiceBlob ? (
@@ -1520,143 +1202,6 @@ function ChatPage() {
         </section>
       </div>
 
-      <Dialog open={Boolean(incoming)} onOpenChange={(open) => !open && void answerCall(false)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {incoming?.call.video ? "Videollamada" : `Llamada ${incoming?.call.mode === "hot" ? "Hot" : "Café"}`} entrante
-            </DialogTitle>
-            <DialogDescription>
-              {incoming?.profile?.display_name ?? "Alguien"} quiere hablar contigo.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center gap-3">
-            <Avatar userId={incoming?.profile?.id} className="h-14 w-14">
-              <AvatarImage src={incoming?.profile?.avatar_url ?? ""} alt="" />
-              <AvatarFallback className="bg-pink-500/20 text-pink-100">
-                {(incoming?.profile?.display_name ?? "C").slice(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 text-sm text-muted-foreground">
-              {incoming?.call.video
-                ? "Videollamada entrante con audio y cámara."
-                : incoming?.call.mode === "hot"
-                  ? "Llamada Hot con audio privado."
-                  : "Llamada Café para conocer mejor a la persona."}
-            </div>
-          </div>
-          <div className="mt-2 flex gap-2">
-            <Button className="flex-1" onClick={() => void answerCall(true)}>
-              <Phone /> Aceptar
-            </Button>
-            <Button className="flex-1" variant="destructive" onClick={() => void answerCall(false)}>
-              <PhoneOff /> Rechazar
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={giftOpen} onOpenChange={(open) => {
-        if (open) setGiftOpen(true);
-        else if (!paypalCheckoutOpen) closeGiftPanel();
-      }}>
-        <DialogContent
-          hideCloseButton
-          onInteractOutside={(event) => { if (paypalCheckoutOpen) event.preventDefault(); }}
-          overlayClassName="z-[9998] bg-black/80 backdrop-blur-sm"
-          className="fixed inset-0 left-0 top-0 z-[9999] flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 items-center justify-center overflow-hidden border-0 bg-black/0 p-3 text-white shadow-none sm:rounded-none"
-        >
-          <div className="flex max-h-[82dvh] min-h-0 w-full max-w-md flex-col overflow-hidden rounded-3xl border border-pink-400/30 bg-zinc-950 shadow-2xl">
-          <DialogHeader className="shrink-0 border-b border-white/10 px-4 py-3 text-left">
-            <div className="flex items-center justify-between gap-3">
-              <DialogTitle className="flex min-w-0 items-center gap-2 text-white">
-                {pendingGiftPurchase && !account.isReviewMode && !canSendGift(pendingGiftPurchase, account) ? (
-                  <><CreditCard className="h-5 w-5 text-amber-300" /> Comprar Monedas</>
-                ) : (
-                  <><Gift className="h-5 w-5 text-pink-300" /> Enviar regalo a {activeConversation?.other?.display_name ?? "tu pareja"}</>
-                )}
-              </DialogTitle>
-              <Button type="button" variant="ghost" className="h-9 shrink-0 gap-1 px-2 text-white" onClick={closeGiftPanel} aria-label={paypalCheckoutOpen ? "Volver a regalos" : "Volver al chat"}>
-                <ArrowLeft className="size-4" /> Volver
-              </Button>
-            </div>
-            <DialogDescription className="flex items-center gap-1.5">
-              <CoinIcon className="size-4" /> Tienes {account.loading ? "..." : account.balanceUnavailable ? "—" : account.balance === Infinity ? "∞" : account.balance.toLocaleString("es")} monedas brillantes. Cada regalo suma saldo retirable a quien lo recibe.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+2rem)] [touch-action:pan-y]">
-          <GiftGrid
-            onSelect={selectGift}
-            disabled={sendGift.isPending || account.loading || account.balanceUnavailable || !activeConversation?.other}
-            compact
-          />
-          {pendingGiftPurchase && (() => {
-            const pack = packageForGift(pendingGiftPurchase, account.balance, account.hasPurchased);
-            const readyToSend = canSendGift(pendingGiftPurchase, account);
-            return (
-              <section className="space-y-3 rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4">
-                {giftBalanceInsufficient && !readyToSend && (
-                  <p role="alert" className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2.5 text-sm font-medium leading-snug text-amber-100">
-                    {!account.hasPurchased && !account.isInfiniteCreditsAdmin
-                      ? "Realiza tu primera recarga para activar tus monedas y enviar regalos ❤️"
-                      : "Saldo insuficiente. Recarga monedas para enviar este regalo ❤️"}
-                  </p>
-                )}
-                <div>
-                  <p className="font-semibold text-white">{readyToSend ? `${pendingGiftPurchase.name} está listo para enviar` : `Desbloquea ${pendingGiftPurchase.name}`}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{readyToSend ? "Elige si quieres enviarlo ahora. El saldo restante se queda en tu cuenta." : `Compra ${pack?.credits.toLocaleString("es")} monedas por US$${pack?.price}. El regalo no se enviará hasta que pulses el botón; las monedas restantes seguirán disponibles.`}</p>
-                </div>
-                {readyToSend ? (
-                  <Button type="button" className="w-full" disabled={sendGift.isPending} onClick={() => sendGift.mutate(pendingGiftPurchase)}>
-                    {sendGift.isPending ? <Loader2 className="size-4 animate-spin" /> : <Gift className="size-4" />} Enviar {pendingGiftPurchase.name}
-                  </Button>
-                ) : paypalConfig.isLoading ? (
-                  <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Preparando compra segura...</p>
-                ) : paypalConfig.data?.configured && paypalConfig.data.clientId && pack ? (
-                  <Button type="button" className="h-11 w-full rounded-xl bg-amber-400 font-semibold text-zinc-950 hover:bg-amber-300" onClick={() => setPaypalCheckoutOpen(true)}>
-                    <CreditCard className="size-4" /> Pagar con PayPal o tarjeta
-                  </Button>
-                ) : (
-                  <p className="text-center text-sm text-muted-foreground">PayPal no está configurado para completar la compra desde aquí.</p>
-                )}
-                {!account.isReviewMode && <div className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground"><CreditCard className="size-3.5" /> PayPal o tarjeta de débito/crédito</div>}
-              </section>
-            );
-          })()}
-          </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <PayPalCheckoutScreen open={!account.isReviewMode && paypalCheckoutOpen && Boolean(pendingGiftPurchase)} onBack={() => setPaypalCheckoutOpen(false)}>
-        {pendingGiftPurchase && (() => {
-          const pack = packageForGift(pendingGiftPurchase, account.balance, account.hasPurchased);
-          return (
-            <section className="space-y-4">
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-                <p className="font-semibold text-zinc-900">{pack?.credits.toLocaleString("es")} monedas · US${pack?.price}</p>
-                <p className="mt-1 text-sm text-zinc-600">Después de confirmar podrás enviar {pendingGiftPurchase.name}. El pago se acredita automáticamente.</p>
-              </div>
-              {paypalConfig.data?.configured && paypalConfig.data.clientId && pack ? (
-                <PayPalCheckoutButtons
-                  key={`chat-paypal-${pack.id}`}
-                  clientId={paypalConfig.data.clientId}
-                  packageId={pack.id}
-                  onSuccess={(credits) => {
-                    account.addPurchasedCredits(credits);
-                    void account.refresh();
-                    setPaypalCheckoutOpen(false);
-                    toast.success(`${credits.toLocaleString("es")} monedas acreditadas. ${pendingGiftPurchase.name} está listo cuando quieras enviarlo.`);
-                  }}
-                  onError={(message) => toast.error(message)}
-                  onCancel={(message) => toast.info(message)}
-                />
-              ) : <p className="rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">PayPal no está configurado para completar la compra desde aquí.</p>}
-            </section>
-          );
-        })()}
-      </PayPalCheckoutScreen>
-
       <Dialog open={Boolean(selectedChatGift)} onOpenChange={(open) => !open && setSelectedChatGift(null)}>
         <DialogContent className="max-w-sm overflow-hidden border-amber-300/25 bg-zinc-950 text-white">
           <DialogHeader>
@@ -1700,22 +1245,6 @@ function ChatPage() {
           {photoViewerUrl && <img src={photoViewerUrl} alt="Foto del chat a tamaño completo" className="max-h-full max-w-full object-contain" />}
         </DialogContent>
       </Dialog>
-
-      {call && (
-        <CallRoom
-          callId={call.id}
-          mode={call.mode}
-          video={call.video}
-          otherName={call.otherName}
-          role={call.role}
-          viewerId={viewerId}
-          onClose={() => setCall(null)}
-          onSkip={() => void skipToNextOnlineCall()}
-          onOpenGift={() => { setPendingGiftPurchase(null); setGiftOpen(true); }}
-          onReport={() => void reportActiveCall()}
-          onBlock={() => void blockActiveCall()}
-        />
-      )}
     </main>
   );
 }
@@ -1751,266 +1280,3 @@ function VoiceBubble({ path }: { path: string }) {
   return <audio controls preload="metadata" src={data} className="h-10 w-full max-w-[260px]" aria-label="Reproducir nota de voz" />;
 }
 
-function CallRoom({
-  callId,
-  mode,
-  video: videoCall,
-  otherName,
-  role,
-  viewerId,
-  onClose,
-  onSkip,
-  onOpenGift,
-  onReport,
-  onBlock,
-}: {
-  callId: string;
-  mode: "hot" | "cafe";
-  video: boolean;
-  otherName: string;
-  role: "caller" | "callee";
-  viewerId: string;
-  onClose: () => void;
-  onSkip: () => void;
-  onOpenGift: () => void;
-  onReport: () => void;
-  onBlock: () => void;
-}) {
-  const [status, setStatus] = useState("Conectando…");
-  const [seconds, setSeconds] = useState(0);
-  const [muted, setMuted] = useState(false);
-  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
-  const remoteAudioRef = useRef<HTMLAudioElement>(null);
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const pcRef = useRef<RTCPeerConnection | null>(null);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-  const closedRef = useRef(false);
-  const stopRingRef = useRef<(() => void) | null>(null);
-  const billedMinuteRef = useRef(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (role !== "caller" || status !== "En llamada") return;
-    const elapsedMinute = Math.floor(seconds / 60);
-    if (elapsedMinute <= billedMinuteRef.current) return;
-    billedMinuteRef.current = elapsedMinute;
-    void (supabase as unknown as { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: boolean | null; error: { message: string } | null }> })
-      .rpc("cupido_bill_call_minute", { _call: callId })
-      .then(({ data, error }) => {
-        if (error) {
-          toast.error("No se pudo confirmar el saldo de la llamada.");
-          onClose();
-          return;
-        }
-        if (!data) {
-          toast.info("La llamada termin� porque se agotaron tus monedas.");
-          onClose();
-        }
-      });
-  }, [callId, onClose, role, seconds, status]);
-
-  useEffect(() => {
-    if (role !== "caller") return;
-    stopRingRef.current = startCupidoRingtone("outgoing-call", viewerId);
-    return () => {
-      stopRingRef.current?.();
-      stopRingRef.current = null;
-    };
-  }, [callId, role, viewerId]);
-
-  useEffect(() => {
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
-    pcRef.current = pc;
-    const channel = supabase.channel(`cupido-call-${callId}`);
-    channelRef.current = channel;
-
-    const sendSignal = async (payload: SignalPayload) => {
-      await channel.send({ type: "broadcast", event: "signal", payload });
-    };
-
-    const flushCandidates = async () => {
-      for (const candidate of pendingCandidatesRef.current) {
-        await pc.addIceCandidate(candidate).catch(() => undefined);
-      }
-      pendingCandidatesRef.current = [];
-    };
-
-    const makeOffer = async () => {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await sendSignal({ kind: "offer", sdp: offer });
-    };
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate) void sendSignal({ kind: "ice-candidate", candidate: event.candidate.toJSON() });
-    };
-
-    pc.ontrack = (event) => {
-      stopRingRef.current?.();
-      const stream = event.streams[0] ?? new MediaStream([event.track]);
-      if (videoCall && remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = stream;
-        remoteVideoRef.current.volume = 1;
-        void remoteVideoRef.current.play().catch(() => undefined);
-      } else if (event.track.kind === "audio" && remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = stream;
-        remoteAudioRef.current.volume = 1;
-        void remoteAudioRef.current.play().catch(() => undefined);
-      }
-      if (event.track.kind === "audio") setStatus("En llamada");
-    };
-
-    channel.on("broadcast", { event: "ready" }, (message) => {
-      const payload = message["payload"] as { role?: string };
-      if (role === "caller" && payload.role === "callee") void makeOffer();
-      if (role === "callee" && payload.role === "caller") {
-        void channel.send({ type: "broadcast", event: "ready", payload: { role: "callee" } });
-      }
-    });
-
-    channel.on("broadcast", { event: "signal" }, (message) => {
-      const payload = message["payload"] as SignalPayload;
-      void (async () => {
-        if (payload.kind === "offer") {
-          await pc.setRemoteDescription(payload.sdp);
-          await flushCandidates();
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await sendSignal({ kind: "answer", sdp: answer });
-        } else if (payload.kind === "answer") {
-          stopRingRef.current?.();
-          await pc.setRemoteDescription(payload.sdp);
-          await flushCandidates();
-        } else if (payload.kind === "ice-candidate") {
-          if (pc.remoteDescription) await pc.addIceCandidate(payload.candidate).catch(() => undefined);
-          else pendingCandidatesRef.current.push(payload.candidate);
-        }
-      })();
-    });
-
-    void (async () => {
-      try {
-        await requestNativeMediaPermissions({ camera: videoCall, microphone: true });
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: videoCall ? { facingMode: { ideal: "user" } } : false });
-        if (closedRef.current) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        localStreamRef.current = stream;
-        if (videoCall && localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
-          void localVideoRef.current.play().catch(() => undefined);
-        }
-        stream.getAudioTracks().forEach((track) => pc.addTrack(track, stream));
-        stream.getVideoTracks().forEach((track) => pc.addTrack(track, stream));
-        channel.subscribe((state) => {
-          if (state === "SUBSCRIBED") {
-            void channel.send({ type: "broadcast", event: "ready", payload: { role } });
-          }
-        });
-      } catch (error) {
-        setStatus(videoCall ? "Cámara o micrófono no disponible" : "Micrófono no disponible");
-        toast.error(mediaPermissionMessage(error) ?? (videoCall ? "No se pudo acceder a la cámara y el micrófono para la videollamada." : "No se pudo acceder al micrófono para la llamada."));
-      }
-    })();
-
-    return () => {
-      closedRef.current = true;
-      localStreamRef.current?.getTracks().forEach((track) => track.stop());
-      pc.close();
-      void supabase.removeChannel(channel);
-    };
-  }, [callId, role, videoCall]);
-
-  const endCall = async () => {
-    await supabase.rpc("cupido_end_call", { _id: callId, _status: "ended" });
-    onClose();
-  };
-
-  const toggleMute = () => {
-    const tracks = localStreamRef.current?.getAudioTracks() ?? [];
-    const next = !muted;
-    tracks.forEach((track) => {
-      track.enabled = !next;
-    });
-    setMuted(next);
-  };
-
-  const flipCamera = async () => {
-    if (!videoCall || !navigator.mediaDevices?.getUserMedia || !pcRef.current || !localStreamRef.current) return;
-    const nextFacing: "user" | "environment" = facingMode === "user" ? "environment" : "user";
-    try {
-      await requestNativeMediaPermissions({ camera: true, microphone: false });
-      const replacementStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: nextFacing } }, audio: false });
-      const nextTrack = replacementStream.getVideoTracks()[0];
-      if (!nextTrack) throw new Error("No se encontró la cámara seleccionada.");
-      const sender = pcRef.current.getSenders().find((item) => item.track?.kind === "video");
-      if (!sender) throw new Error("La videollamada no tiene una pista de video activa.");
-      await sender.replaceTrack(nextTrack);
-      const previousTrack = localStreamRef.current.getVideoTracks()[0];
-      if (previousTrack) {
-        localStreamRef.current.removeTrack(previousTrack);
-        previousTrack.stop();
-      }
-      localStreamRef.current.addTrack(nextTrack);
-      if (localVideoRef.current) localVideoRef.current.srcObject = localStreamRef.current;
-      setFacingMode(nextFacing);
-    } catch (error) {
-      toast.error(mediaPermissionMessage(error) ?? (error instanceof Error ? error.message : "No se pudo cambiar la cámara."));
-    }
-  };
-
-  const minutes = Math.floor(seconds / 60)
-    .toString()
-    .padStart(2, "0");
-  const remainder = (seconds % 60).toString().padStart(2, "0");
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && void endCall()}>
-      <DialogContent className={`${videoCall ? "max-w-2xl" : "max-w-sm"} text-center`}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center justify-center gap-2">
-            {videoCall ? <Video className="text-pink-300" /> : mode === "hot" ? <Flame className="text-pink-400" /> : <Coffee className="text-amber-300" />}
-            {videoCall ? "Videollamada" : `Llamada ${mode === "hot" ? "Hot" : "Café"}`}
-          </DialogTitle>
-          <DialogDescription>Con {otherName}</DialogDescription>
-        </DialogHeader>
-        {videoCall ? (
-          <div className="relative overflow-hidden rounded-2xl bg-black">
-            <video ref={remoteVideoRef} autoPlay playsInline webkit-playsinline="true" muted={false} className="aspect-video w-full object-cover" />
-            <video ref={localVideoRef} autoPlay playsInline webkit-playsinline="true" muted className={`absolute bottom-3 right-3 aspect-video w-28 rounded-xl border border-white/30 object-cover sm:w-40 ${facingMode === "user" ? "scale-x-[-1]" : "scale-x-100"}`} />
-          </div>
-        ) : (
-          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-pink-500/20 text-3xl">
-            {otherName.slice(0, 1).toUpperCase()}
-          </div>
-        )}
-        <p className="text-sm text-muted-foreground">{status}</p>
-        <p className="font-mono text-lg text-white">
-          {minutes}:{remainder}
-        </p>
-        {!videoCall && <audio ref={remoteAudioRef} autoPlay playsInline muted={false} className="hidden" />}
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant={muted ? "destructive" : "outline"} size="icon" onClick={toggleMute} aria-label="Silenciar">
-            {muted ? <MicOff /> : <Mic />}
-          </Button>
-          {videoCall && <Button variant="outline" onClick={() => void flipCamera()}><FlipHorizontal className="size-4" /> Voltear</Button>}
-          <Button variant="outline" onClick={onOpenGift}><Gift className="size-4" /> Regalo</Button>
-          <Button variant="outline" onClick={onSkip}><SkipForward className="size-4" /> Siguiente</Button>
-          <Button variant="outline" size="icon" onClick={onReport} aria-label="Reportar y seguir"><Flag /></Button>
-          <Button variant="destructive" size="icon" onClick={onBlock} aria-label="Bloquear y colgar"><Ban /></Button>
-          <Button variant="destructive" onClick={() => void endCall()}>
-            <PhoneOff /> Colgar
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}

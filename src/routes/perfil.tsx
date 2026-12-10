@@ -22,7 +22,6 @@ import { CupidoGroupInvites, GranLigaGroups } from "@/components/cupido/gran-lig
 import { CupidoStudioPanel } from "@/components/cupido/cupido-studio-panel";
 import { SafeViewBoundary } from "@/components/cupido/safe-view-boundary";
 import { WallFeed } from "@/components/cupido/wall-feed";
-import { StoryFeed } from "@/components/cupido/story-feed";
 import { VerifiedBadge } from "@/components/cupido/verified-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { displayedFollowerCount, useAccount, isSupremeAdminEmail } from "@/lib/account";
@@ -139,12 +138,12 @@ function CreatorClubPanel({ creatorId, creatorName, viewerId, own }: { creatorId
     const { error } = await supabase.rpc("cupido_subscribe_creator_club", { _creator: creatorId });
     if (error) { toast.error(error.message); return; }
     await Promise.all([account.refresh(), queryClient.invalidateQueries({ queryKey: ["cupido-creator-club-subscription", creatorId, viewerId] })]);
-    toast.success(`Ya eres VIP de ${creatorName}. Tu insignia se verá en su Live.`);
+    toast.success(`Ya eres VIP de ${creatorName}. Tu insignia se verá en el chat.`);
   };
 
   if (!creatorId || (!club.data && !own)) return null;
   return <section className="mt-5 w-full max-w-full rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-500/10 to-transparent p-4">
-    <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400/15 text-amber-200"><Crown className="size-5" /></span><div className="min-w-0 flex-1"><h2 className="font-semibold text-amber-100">Club VIP de {creatorName}</h2><p className="mt-1 text-xs text-muted-foreground">Insignia VIP en el chat del Live y prioridad al solicitar silla.</p>
+    <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400/15 text-amber-200"><Crown className="size-5" /></span><div className="min-w-0 flex-1"><h2 className="font-semibold text-amber-100">Club VIP de {creatorName}</h2><p className="mt-1 text-xs text-muted-foreground">Insignia VIP en el chat y prioridad al solicitar silla.</p>
       {own ? <div className="mt-3 flex flex-wrap items-center gap-2"><label className="sr-only" htmlFor="creator-club-price">Precio mensual en monedas</label><select id="creator-club-price" value={price} onChange={(event) => setPrice(Number(event.target.value))} className="h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-zinc-900 px-3 text-sm text-white">{[500, 1000, 2500, 5000, 10000].map((amount) => <option key={amount} value={amount}>{amount.toLocaleString("es")} monedas/mes</option>)}</select><Button size="sm" onClick={() => void savePrice()} disabled={club.isLoading}>Guardar precio</Button></div>
         : viewerId ? <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-sm font-bold text-amber-100">{Number(club.data?.monthly_price ?? 0).toLocaleString("es")} monedas / mes</span><Button size="sm" variant={subscription.data ? "secondary" : "default"} disabled={Boolean(subscription.data) || account.loading || account.balanceUnavailable} onClick={() => void subscribe()}>{subscription.data ? "Ya eres VIP" : "Unirme al Club"}</Button></div>
         : <p className="mt-3 text-xs text-muted-foreground">Inicia sesión para unirte al Club VIP.</p>}
@@ -889,22 +888,6 @@ function ProfilePage() {
             </div>
           )}
         </div>
-      </section>
-
-      <section className="mt-6 space-y-4 rounded-3xl border border-white/10 bg-zinc-900/70 p-4">
-        <div>
-          <h2 className="font-display text-lg text-white">Historias</h2>
-          <p className="text-xs text-zinc-400">Fotos y videos que desaparecen a las 24 horas.</p>
-        </div>
-        <StoryFeed compact onlyUserId={profileId} />
-      </section>
-
-      <section className="mt-6 space-y-4 rounded-3xl border border-white/10 bg-zinc-900/70 p-4">
-        <div>
-          <h2 className="font-display text-lg text-white">Fotos</h2>
-          <p className="text-xs text-zinc-400">Galería de fotos publicadas en este perfil.</p>
-        </div>
-        <WallFeed onlyUserId={profileId} hideUpload={!own} galleryOnly emptyText="Todavía no hay fotos en esta galería." />
       </section>
 
       <input
