@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Loader2, Play, ShoppingBag, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
@@ -46,6 +46,22 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
   const [sending, setSending] = useState(false);
   const [insufficientOpen, setInsufficientOpen] = useState(false);
   const [adOpen, setAdOpen] = useState(false);
+  const [sentLocally, setSentLocally] = useState(false);
+
+  const existing = useQuery({
+    queryKey: ["cupido-blue-like-sent", account.userId, postId ?? targetId],
+    enabled: Boolean(account.userId),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const db = supabase as unknown as { from: (table: string) => any };
+      let query = db.from("cupido_blue_likes").select("id").eq("actor_id", account.userId);
+      query = postId ? query.eq("post_id", postId) : query.is("post_id", null).eq("target_id", targetId);
+      const { data, error } = await query.limit(1);
+      if (error) return false;
+      return Array.isArray(data) && data.length > 0;
+    },
+  });
+  const alreadySent = sentLocally || existing.data === true;
 
   const refreshWallet = () => {
     if (!account.userId) return;
@@ -70,9 +86,11 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
       });
       if (error) throw error;
       toast.success(`Like Azul enviado 💙 La otra persona ganó +${BLUE_LIKE_RECIPIENT_REWARD} monedas.`);
+      setSentLocally(true);
       onSent?.();
       refreshWallet();
       void account.refresh();
+      void queryClient.invalidateQueries({ queryKey: ["cupido-blue-like-sent"] });
     } catch (error) {
       const message = blueLikeErrorMessage(error);
       if (message.includes("monedas suficientes")) {
@@ -86,6 +104,7 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
   };
 
   const handleClick = () => {
+    if (alreadySent) return;
     if (!account.isSupremeAdmin && Number.isFinite(account.balance) && account.balance < BLUE_LIKE_COST) {
       setInsufficientOpen(true);
       return;
@@ -95,7 +114,31 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
 
   return (
     <>
-      {compact ? (
+      {alreadySent ? (
+        compact ? (
+          <div
+            aria-label="Like Azul enviado"
+            title="Like Azul enviado"
+            className="flex flex-col items-center gap-1 text-sky-200/70"
+          >
+            <span className="flex size-12 items-center justify-center rounded-full border border-sky-300/40 bg-sky-500/25 text-white">
+              <Heart className="size-6 fill-sky-200 text-sky-50" />
+            </span>
+            <span className="text-[11px] font-bold text-sky-100">Enviado</span>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled
+            className={`gap-1 border-sky-300/30 bg-sky-500/10 text-sky-100/80 ${className ?? ""}`}
+            aria-label="Like Azul ya enviado"
+          >
+            💙 Like Azul enviado
+          </Button>
+        )
+      ) : compact ? (
         <button
           type="button"
           aria-label={`${label}: ${BLUE_LIKE_COST} monedas`}

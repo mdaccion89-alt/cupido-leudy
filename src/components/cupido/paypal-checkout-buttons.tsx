@@ -11,11 +11,14 @@ type PayPalButtonInstance = {
   close?: () => Promise<void>;
 };
 type PayPalSDK = {
+  FUNDING?: { CARD?: string };
+  isEligible?: (fundingSource: string) => boolean;
   Buttons: (options: {
     createOrder: () => Promise<string>;
     onApprove: (data: { orderID: string }) => Promise<void>;
     onCancel?: () => void;
     onError?: (error: unknown) => void;
+    fundingSource?: string;
     style?: Record<string, unknown>;
   }) => PayPalButtonInstance;
 };
@@ -120,6 +123,7 @@ export function PayPalCheckoutButtons({
 }: PayPalCheckoutButtonsProps) {
   const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
+  const cardContainerRef = useRef<HTMLDivElement>(null);
   const createOrder = useServerFn(createPaypalOrder);
   const captureOrder = useServerFn(capturePaypalOrder);
   const callbacks = useRef({ onSuccess, onError, onCancel });
@@ -128,10 +132,12 @@ export function PayPalCheckoutButtons({
   const [failed, setFailed] = useState(false);
   const [failureMessage, setFailureMessage] = useState("");
   const [completedCredits, setCompletedCredits] = useState<number | null>(null);
+  const [cardAvailable, setCardAvailable] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const captureOrderId = useRef<string | null>(null);
   const packageKey = packageId.replace(/[^a-zA-Z0-9_-]/g, "-");
   const containerId = `paypal-button-${reactId}-${packageKey}-${retryKey}`;
+  const cardContainerId = `${containerId}-card`;
 
   const reportFailure = (error: unknown) => {
     const message = checkoutErrorMessage(error);
@@ -166,57 +172,76 @@ export function PayPalCheckoutButtons({
   useEffect(() => {
     if (!clientId || disabled) return;
     let disposed = false;
-    let buttonInstance: PayPalButtonInstance | undefined;
+    const instances: PayPalButtonInstance[] = [];
     let renderTask: Promise<void> | undefined;
-    let container: HTMLDivElement | null = null;
+    const containers: HTMLDivElement[] = [];
     setLoading(true);
     setFailed(false);
     setFailureMessage("");
     setCompletedCredits(null);
+    setCardAvailable(false);
+
+    const buildOptions = (fundingSource?: string) => ({
+      createOrder: async () => {
+        const result = await createOrder({
+          data: {
+            packageId,
+            ...(Capacitor.isNativePlatform() ? {} : { returnUrl: window.location.href }),
+          },
+        });
+        if (!result.ok) throw new Error(result.message);
+        return result.orderId;
+      },
+      onApprove: async ({ orderID }: { orderID: string }) => {
+        captureOrderId.current = orderID;
+        try {
+          const result = await captureOrder({ data: { orderId: orderID } });
+          if (!result.ok) throw new Error(result.message);
+          captureOrderId.current = null;
+          setCompletedCredits(result.credits);
+          setLoading(false);
+          callbacks.current.onSuccess(result.credits);
+        } catch (error) {
+          reportFailure(error);
+        }
+      },
+      onCancel: () => {
+        captureOrderId.current = null;
+        const message = "Pago cancelado. No se realizó ningún cargo; puedes intentarlo de nuevo cuando quieras.";
+        setLoading(false);
+        setFailed(true);
+        setFailureMessage(message);
+        if (callbacks.current.onCancel) callbacks.current.onCancel(message);
+        else callbacks.current.onError(message);
+      },
+      onError: reportFailure,
+      ...(fundingSource ? { fundingSource } : {}),
+      style: fundingSource
+        ? { layout: "vertical", shape: "pill", color: "blue", label: "paypal", height: 48 }
+        : { layout: "vertical", shape: "pill", color: "gold", label: "paypal" },
+    });
 
     const initialize = async () => {
       try {
         await loadPaypalSdk(clientId);
-        container = containerRef.current;
+        const container = containerRef.current;
         if (disposed || !container || !window.paypal) return;
-        buttonInstance = window.paypal.Buttons({
-            createOrder: async () => {
-              const result = await createOrder({
-                data: {
-                  packageId,
-                  ...(Capacitor.isNativePlatform() ? {} : { returnUrl: window.location.href }),
-                },
-              });
-              if (!result.ok) throw new Error(result.message);
-              return result.orderId;
-            },
-            onApprove: async ({ orderID }) => {
-              captureOrderId.current = orderID;
-              try {
-                const result = await captureOrder({ data: { orderId: orderID } });
-                if (!result.ok) throw new Error(result.message);
-                captureOrderId.current = null;
-                setCompletedCredits(result.credits);
-                setLoading(false);
-                callbacks.current.onSuccess(result.credits);
-              } catch (error) {
-                reportFailure(error);
-              }
-            },
-            onCancel: () => {
-              captureOrderId.current = null;
-              const message = "Pago cancelado. No se realizó ningún cargo; puedes intentarlo de nuevo cuando quieras.";
-              setLoading(false);
-              setFailed(true);
-              setFailureMessage(message);
-              if (callbacks.current.onCancel) callbacks.current.onCancel(message);
-              else callbacks.current.onError(message);
-            },
-            onError: reportFailure,
-            style: { layout: "vertical", shape: "pill", color: "gold", label: "paypal" },
-          });
-        renderTask = buttonInstance.render(`#${containerId}`);
+        containers.push(container);
+        const main = window.paypal.Buttons(buildOptions());
+        instances.push(main);
+        renderTask = main.render(`#${containerId}`);
         await renderTask;
+
+        const cardFunding = window.paypal.FUNDING?.CARD;
+        const cardContainer = cardContainerRef.current;
+        const cardEligible = Boolean(cardFunding && window.paypal.isEligible?.(cardFunding) && cardContainer);
+        if (!disposed && cardEligible && cardFunding && cardContainer && window.paypal) {
+          containers.push(cardContainer);
+          setCardAvailable(true);
+          const card = window.paypal.Buttons(buildOptions(cardFunding));
+          instances.push(card);
+          await card.render(`#${cardContainerId}`);
+        }
         if (!disposed) setLoading(false);
       } catch (error) {
         if (disposed) return;
@@ -236,15 +261,19 @@ export function PayPalCheckoutButtons({
         } catch {
           // A disposed PayPal render may reject after navigation or a retry.
         }
-        try {
-          await buttonInstance?.close?.();
-        } catch {
-          // The SDK may already have removed its iframe while closing.
+        for (const instance of instances) {
+          try {
+            await instance.close?.();
+          } catch {
+            // The SDK may already have removed its iframe while closing.
+          }
         }
-        if (container && containerRef.current === container) container.replaceChildren();
+        for (const container of containers) {
+          if (container === containerRef.current || container === cardContainerRef.current) container.replaceChildren();
+        }
       })();
     };
-  }, [clientId, packageId, disabled, createOrder, captureOrder, retryKey, containerId]);
+  }, [clientId, packageId, disabled, createOrder, captureOrder, retryKey, containerId, cardContainerId]);
 
   if (disabled) {
     return (
@@ -268,6 +297,14 @@ export function PayPalCheckoutButtons({
         </div>
       )}
       {completedCredits === null && <div key={containerId} ref={containerRef} id={containerId} translate="no" className="min-h-10" />}
+      {completedCredits === null && cardAvailable && (
+        <div translate="no" className="space-y-1">
+          <p className="flex items-center justify-center gap-1 text-[11px] font-semibold text-white/70">
+            <CreditCard className="size-3.5" /> Pagar con tarjeta de crédito o débito
+          </p>
+          <div key={cardContainerId} ref={cardContainerRef} id={cardContainerId} translate="no" className="min-h-10" />
+        </div>
+      )}
       {failed && completedCredits === null && (
         <Button
           type="button"

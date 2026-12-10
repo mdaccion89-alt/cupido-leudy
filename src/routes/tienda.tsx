@@ -316,8 +316,8 @@ function StorePage() {
   };
 
   const withdraw = useMutation({
-    mutationFn: async () => {
-      const value = Number(amount);
+    mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
+      const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
       let destination = accountDetails.trim();
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
         throw new Error(method.toLowerCase().includes("payoneer")
@@ -342,12 +342,39 @@ function StorePage() {
       if (!Number.isFinite(value) || value < minimumWithdrawal) throw new Error("MINIMUM_WITHDRAWAL_USD_0_01");
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
       if (value > (wallet.data ?? 0)) throw new Error("No tienes saldo suficiente.");
-      const { data: withdrawalId, error } = await supabase.rpc("cupido_request_withdrawal", {
-        _amount: value,
-        _country_code: country,
-        _method: method,
-        _account_details: destination,
-      });
+      const rpcClient = supabase as unknown as { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: { message: string; code?: string } | null }> };
+      const useInstant = input?.instant === true;
+      let withdrawalId: string | null = null;
+      let error: { message: string; code?: string } | null = null;
+      if (useInstant) {
+        const instant = await rpcClient.rpc("cupido_request_instant_withdrawal", {
+          _amount: value,
+          _country_code: country,
+          _method: method,
+          _account_details: destination,
+        });
+        withdrawalId = instant.data ?? null;
+        error = instant.error;
+        if (error && (error.code === "PGRST202" || /could not find the function/i.test(error.message))) {
+          const fallback = await rpcClient.rpc("cupido_request_withdrawal", {
+            _amount: value,
+            _country_code: country,
+            _method: method,
+            _account_details: destination,
+          });
+          withdrawalId = fallback.data ?? null;
+          error = fallback.error;
+        }
+      } else {
+        const result = await rpcClient.rpc("cupido_request_withdrawal", {
+          _amount: value,
+          _country_code: country,
+          _method: method,
+          _account_details: destination,
+        });
+        withdrawalId = result.data ?? null;
+        error = result.error;
+      }
       if (error) throw error;
       if (!withdrawalId) throw new Error("No se recibió la confirmación del retiro.");
       const saved = await supabase.from("cupido_withdrawals").select("delivery_priority").eq("id", withdrawalId).single();
@@ -374,6 +401,7 @@ function StorePage() {
       else if (message.includes("INSUFFICIENT_WITHDRAWABLE_BALANCE")) toast.error("Tu saldo retirable ya no alcanza para ese monto. Actualiza el saldo e inténtalo de nuevo.");
       else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
+      else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
       else toast.error(message);
     },
   });
@@ -763,9 +791,14 @@ function StorePage() {
               </div>
             )}
           </div>
-          <Button className="mt-4" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
-            {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro
-          </Button>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <Button className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ instant: true, amountOverride: minimumWithdrawal })}>
+              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Retirar US${minimumWithdrawal} al instante
+            </Button>
+            <Button variant="outline" className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({})}>
+              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro
+            </Button>
+          </div>
           <p className="mt-3 text-xs text-muted-foreground">
             El Admin Supremo revisa cada retiro antes de enviarlo. País actual: {countryName(country)}.
           </p>

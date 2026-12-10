@@ -127,11 +127,8 @@ export function formatCount(value: number): string {
   return String(Math.max(0, Math.floor(value)));
 }
 
-const OFFICIAL_LIKE_BASELINE = 40_900;
-
 export function displayedLikeCount(post?: FeedPost | null): number {
-  const realLikes = Math.max(0, Number(post?.likes_count) || 0);
-  return post?.is_super_admin ? OFFICIAL_LIKE_BASELINE + realLikes : realLikes;
+  return Math.max(0, Number(post?.likes_count) || 0);
 }
 
 export function displayedMetrics(post?: FeedPost | null): { likes: string; views: string } {

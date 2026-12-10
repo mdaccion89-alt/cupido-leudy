@@ -20,6 +20,7 @@ import { Route as DescubrirRouteImport } from './routes/descubrir'
 import { Route as DirectoRouteImport } from './routes/directo'
 import { Route as EliminarCuentaRouteImport } from './routes/eliminar-cuenta'
 import { Route as HistoriaRouteImport } from './routes/historia'
+import { Route as JuegosRouteImport } from './routes/juegos'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LlamadasRouteImport } from './routes/llamadas'
 import { Route as MuroRouteImport } from './routes/muro'
@@ -84,6 +85,11 @@ const HistoriaRoute = HistoriaRouteImport.update({
   path: '/historia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JuegosRoute = JuegosRouteImport.update({
+  id: '/juegos',
+  path: '/juegos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalRoute = LegalRouteImport.update({
   id: '/legal',
   path: '/legal',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/directo': typeof DirectoRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/historia': typeof HistoriaRoute
+  '/juegos': typeof JuegosRoute
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/directo': typeof DirectoRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/historia': typeof HistoriaRoute
+  '/juegos': typeof JuegosRoute
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/directo': typeof DirectoRoute
   '/eliminar-cuenta': typeof EliminarCuentaRoute
   '/historia': typeof HistoriaRoute
+  '/juegos': typeof JuegosRoute
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/directo'
     | '/eliminar-cuenta'
     | '/historia'
+    | '/juegos'
     | '/legal'
     | '/llamadas'
     | '/muro'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
     | '/directo'
     | '/eliminar-cuenta'
     | '/historia'
+    | '/juegos'
     | '/legal'
     | '/llamadas'
     | '/muro'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/directo'
     | '/eliminar-cuenta'
     | '/historia'
+    | '/juegos'
     | '/legal'
     | '/llamadas'
     | '/muro'
@@ -267,6 +279,7 @@ export interface RootRouteChildren {
   DirectoRoute: typeof DirectoRoute
   EliminarCuentaRoute: typeof EliminarCuentaRoute
   HistoriaRoute: typeof HistoriaRoute
+  JuegosRoute: typeof JuegosRoute
   LegalRoute: typeof LegalRoute
   LlamadasRoute: typeof LlamadasRoute
   MuroRoute: typeof MuroRoute
@@ -356,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoriaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/juegos': {
+      id: '/juegos'
+      path: '/juegos'
+      fullPath: '/juegos'
+      preLoaderRoute: typeof JuegosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal': {
       id: '/legal'
       path: '/legal'
@@ -427,6 +447,7 @@ const rootRouteChildren: RootRouteChildren = {
   DirectoRoute: DirectoRoute,
   EliminarCuentaRoute: EliminarCuentaRoute,
   HistoriaRoute: HistoriaRoute,
+  JuegosRoute: JuegosRoute,
   LegalRoute: LegalRoute,
   LlamadasRoute: LlamadasRoute,
   MuroRoute: MuroRoute,

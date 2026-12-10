@@ -1,9 +1,11 @@
 import { useEffect } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, Gift, MessageCircle, UserRound } from "lucide-react";
+import { Clapperboard, Gamepad2, MessageCircle, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
+
+export const OPEN_COMPOSER_EVENT = "cupido:open-composer";
 
 function matchesVideos(path: string) {
   return path === "/" || path.startsWith("/videos") || path.startsWith("/directo");
@@ -13,24 +15,28 @@ function matchesMessages(path: string) {
   return path.startsWith("/chat") || path.startsWith("/llamadas");
 }
 
-function matchesOffers(path: string) {
-  return path.startsWith("/tienda") || path.startsWith("/ofertas") || path.startsWith("/retiro");
+function matchesGames(path: string) {
+  return path.startsWith("/juegos");
 }
 
 function matchesProfile(path: string) {
   return path.startsWith("/perfil") || path.startsWith("/ajustes") || path.startsWith("/admin");
 }
 
-const NAV_ITEMS = [
+const LEFT_ITEMS = [
   { to: "/videos", label: "Videos", icon: Clapperboard, isActive: matchesVideos },
+  { to: "/juegos", label: "Juegos", icon: Gamepad2, isActive: matchesGames },
+] as const;
+
+const RIGHT_ITEMS = [
   { to: "/chat", label: "Chat", icon: MessageCircle, isActive: matchesMessages },
-  { to: "/tienda", label: "Ofertas", icon: Gift, isActive: matchesOffers },
   { to: "/perfil", label: "Perfil", icon: UserRound, isActive: matchesProfile },
 ] as const;
 
 export function BottomNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { session } = useAuth();
+  const navigate = useNavigate();
   const viewerId = session?.user.id ?? null;
   const queryClient = useQueryClient();
   const unread = useQuery({
@@ -54,27 +60,52 @@ export function BottomNav() {
     return () => { void supabase.removeChannel(channel); };
   }, [queryClient, viewerId]);
 
+  const openComposer = () => {
+    if (!viewerId) {
+      void navigate({ to: "/auth", search: { ref: "" } });
+      return;
+    }
+    window.dispatchEvent(new CustomEvent(OPEN_COMPOSER_EVENT));
+  };
+
   return (
     <nav
       aria-label="Navegación principal"
       translate="no"
       className="fixed inset-x-0 bottom-0 z-50 select-none border-t border-white/10 bg-[#0a080b]/92 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl md:hidden"
     >
-      <div className="mx-auto grid h-16 max-w-xl grid-cols-4 items-center px-2">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = item.isActive(pathname);
-          return (
-            <NavigationItem
-              key={item.to}
-              to={item.to}
-              label={item.label}
-              active={active}
-              Icon={Icon}
-              unread={item.label === "Chat" ? unread.data ?? 0 : 0}
-            />
-          );
-        })}
+      <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center px-2">
+        {LEFT_ITEMS.map((item) => (
+          <NavigationItem
+            key={item.to}
+            to={item.to}
+            label={item.label}
+            active={item.isActive(pathname)}
+            Icon={item.icon}
+          />
+        ))}
+
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            onClick={openComposer}
+            aria-label="Publicar o monetizar"
+            className="relative -mt-5 flex size-14 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-rose-500 via-fuchsia-600 to-amber-400 text-white shadow-[0_10px_30px_rgba(244,63,94,0.55)] transition active:scale-90"
+          >
+            <Plus className="size-7" strokeWidth={2.6} />
+          </button>
+        </div>
+
+        {RIGHT_ITEMS.map((item) => (
+          <NavigationItem
+            key={item.to}
+            to={item.to}
+            label={item.label}
+            active={item.isActive(pathname)}
+            Icon={item.icon}
+            unread={item.label === "Chat" ? unread.data ?? 0 : 0}
+          />
+        ))}
       </div>
     </nav>
   );

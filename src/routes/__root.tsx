@@ -16,9 +16,11 @@ import { Star, Wallet, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import appCss from "../styles.css?url";
-import { BottomNav } from "@/components/cupido/bottom-nav";
+import { BottomNav, OPEN_COMPOSER_EVENT } from "@/components/cupido/bottom-nav";
+import { WallFeed } from "@/components/cupido/wall-feed";
 import { SiteHeader } from "@/components/studio/site-header";
 import { TermsModal } from "@/components/cupido/terms-modal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EscudoWidget } from "@/components/cupido/escudo-widget";
 import { WeeklyRankingProvider } from "@/components/cupido/weekly-ranking";
 import { Toaster } from "@/components/ui/sonner";
@@ -408,6 +410,7 @@ function RootComponent() {
         </div>
         {!isDownloadRoute && <EscudoWidget />}
         {!isDownloadRoute && <TermsModal />}
+        <GlobalComposer />
         <Toaster theme={theme} position="top-center" />
         </WeeklyRankingProvider>
       </AuthProvider>
@@ -453,6 +456,42 @@ function AndroidBackHandler() {
 function AccountScopedOutlet() {
   const { session } = useAuth();
   return <Outlet key={session?.user.id ?? "guest"} />;
+}
+
+function GlobalComposer() {
+  const { session } = useAuth();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setOpen(true);
+    window.addEventListener(OPEN_COMPOSER_EVENT, handler);
+    return () => window.removeEventListener(OPEN_COMPOSER_EVENT, handler);
+  }, []);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto border-white/10 bg-[#100c11] p-4 text-white">
+        <DialogHeader>
+          <DialogTitle className="font-display text-lg">Publicar / Monetizar</DialogTitle>
+        </DialogHeader>
+        {session ? (
+          <WallFeed composerOnly />
+        ) : (
+          <div className="space-y-3 py-2 text-sm text-white/70">
+            <p>Inicia sesión para publicar en tu muro y monetizar tu contenido.</p>
+            <Link
+              to="/auth"
+              search={{ ref: "" }}
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-rose-500 to-fuchsia-600 px-4 py-2 text-sm font-semibold text-white"
+            >
+              Iniciar sesión
+            </Link>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function ThemeSync({ onThemeChange }: { onThemeChange: (theme: "dark" | "light") => void }) {
