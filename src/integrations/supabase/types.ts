@@ -491,6 +491,8 @@ export type Database = {
           id: string;
           is_verified: boolean;
           verification_status: string;
+          welcome_withdrawal_at: string | null;
+          welcome_withdrawal_used: boolean;
           withdrawable_balance: number;
           last_daily_claim: string | null;
           last_wheel_spin: string | null;
@@ -535,6 +537,8 @@ export type Database = {
           id: string;
           is_verified?: boolean;
           verification_status?: string;
+          welcome_withdrawal_at?: string | null;
+          welcome_withdrawal_used?: boolean;
           withdrawable_balance?: number;
           last_daily_claim?: string | null;
           last_wheel_spin?: string | null;
@@ -579,6 +583,8 @@ export type Database = {
           id?: string;
           is_verified?: boolean;
           verification_status?: string;
+          welcome_withdrawal_at?: string | null;
+          welcome_withdrawal_used?: boolean;
           withdrawable_balance?: number;
           last_daily_claim?: string | null;
           last_wheel_spin?: string | null;
@@ -1386,6 +1392,33 @@ export type Database = {
       };
       Relationships: [];
     };
+    cupido_blue_likes: {
+      Row: {
+        actor_id: string;
+        coins_spent: number;
+        created_at: string;
+        id: string;
+        post_id: string | null;
+        target_id: string;
+      };
+      Insert: {
+        actor_id: string;
+        coins_spent?: number;
+        created_at?: string;
+        id?: string;
+        post_id?: string | null;
+        target_id: string;
+      };
+      Update: {
+        actor_id?: string;
+        coins_spent?: number;
+        created_at?: string;
+        id?: string;
+        post_id?: string | null;
+        target_id?: string;
+      };
+      Relationships: [];
+    };
     cupido_withdrawals: {
       Row: {
         account_details: string;
@@ -1395,6 +1428,7 @@ export type Database = {
         daily_request_number: number;
         delivery_priority: string;
         id: string;
+        is_welcome_bonus: boolean;
         method: string;
         reviewed_at: string | null;
         status: string;
@@ -1408,6 +1442,7 @@ export type Database = {
         daily_request_number?: number;
         delivery_priority?: string;
         id?: string;
+        is_welcome_bonus?: boolean;
         method: string;
         reviewed_at?: string | null;
         status?: string;
@@ -1421,6 +1456,7 @@ export type Database = {
         daily_request_number?: number;
         delivery_priority?: string;
         id?: string;
+        is_welcome_bonus?: boolean;
         method?: string;
         reviewed_at?: string | null;
         status?: string;
@@ -1596,6 +1632,8 @@ export type Database = {
         created_at: string;
       }[];
     };
+    cupido_claim_welcome_withdrawal: { Args: { _paypal_email: string }; Returns: string };
+    cupido_send_blue_like: { Args: { _post?: string | null; _target: string }; Returns: number };
     cupido_send_gift: {
       Args: { _cash_value: number; _credits: number; _gift_id: string; _receiver: string };
       Returns: string;

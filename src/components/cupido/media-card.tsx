@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Flag, Heart, Image as ImageIcon, Megaphone, MessageCircle, MoreHorizontal, Pin, Play, Send, Share2, ThumbsDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { GranLigaStar, VerifiedBadge } from "@/components/cupido/verified-badge";
+import { BlueLikeButton } from "@/components/cupido/blue-like-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CupidoVideoPlayer } from "@/components/cupido/video-player";
@@ -368,6 +369,7 @@ export function MediaCard({ media, liked, disliked, saved, onLike, onDislike, on
           >
             <Heart className={`size-3.5 ${liked ? "fill-white" : ""}`} /> ❤️ {liked ? "Te gusta" : "Me gusta"}
           </Button>
+          <BlueLikeButton targetId={media.user_id} postId={media.id} label="Súper Like" />
           <Button
             variant={disliked ? "destructive" : "outline"}
             size="sm"

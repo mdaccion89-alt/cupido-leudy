@@ -3,6 +3,7 @@ import { Beer, Baby, Eye, Heart, MessageCircle, ThumbsDown, UserMinus, UserPlus,
 import { displayedFollowerCount } from "@/lib/account";
 import { countryFlag, countryName, LOOKING_FOR } from "@/lib/cupido";
 import { GranLigaStar, VerifiedBadge } from "@/components/cupido/verified-badge";
+import { BlueLikeButton } from "@/components/cupido/blue-like-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
@@ -95,6 +96,7 @@ export function ProfileCard({
           <Button variant={interested ? "secondary" : "default"} onClick={() => onInterested("interested")} className="min-h-10 whitespace-normal px-1.5 text-[10px] leading-tight"><Heart className="size-3.5 shrink-0" /> Me interesa</Button>
           <Button variant="outline" onClick={() => onInterested("pass")} className="min-h-10 whitespace-normal px-1.5 text-[10px] leading-tight"><X className="size-3.5 shrink-0" /> No me interesa</Button>
           <Button variant={liked ? "default" : "outline"} onClick={onLike} className="col-span-2 min-h-10 whitespace-normal px-1.5 text-[10px] leading-tight"><Heart className={`size-3.5 shrink-0 ${liked ? "fill-white" : ""}`} /> Me gusta</Button>
+          <BlueLikeButton targetId={profile.id} label="Like azul" className="col-span-2 min-h-10 whitespace-normal px-1.5 text-[10px] leading-tight" />
         </div>
       )}
       <div className="hidden sm:flex sm:h-full sm:flex-col">
@@ -174,6 +176,7 @@ export function ProfileCard({
             <Button variant={liked ? "default" : "outline"} onClick={onLike} className="gap-1">
               <Heart className={`h-4 w-4 ${liked ? "fill-white" : ""}`} /> ❤️ {liked ? "Te gusta" : "Me gusta"}
             </Button>
+            <BlueLikeButton targetId={profile.id} label="Like azul" />
             <Button variant="outline" onClick={onUnlike} className="gap-1">
               <ThumbsDown className="h-4 w-4" /> 👎 No me gusta
             </Button>

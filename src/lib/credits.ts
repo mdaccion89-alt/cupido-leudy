@@ -13,9 +13,23 @@ export const CREDIT_PACKAGES = [
   { id: "pack-30000", credits: 30000, price: "62.99", originalPrice: "89.99", discountLabel: "30%", label: "Corazón" },
   { id: "pack-80000", credits: 80000, price: "129.99", originalPrice: "199.99", discountLabel: "35%", label: "Admin Supremo" },
   { id: "gran-liga-100", credits: 1_000_000, price: "60.00", originalPrice: "100.00", discountLabel: "40%", label: "Diamante Gran Liga", featured: true },
+  { id: "blue-5", credits: 500, price: "0.99", promoLabel: "LIKES AZULES", label: "5 Likes Azules 💙" },
+  { id: "blue-15", credits: 1500, price: "2.49", promoLabel: "LIKES AZULES", label: "15 Likes Azules 💙" },
+  { id: "blue-50", credits: 5000, price: "6.99", discountLabel: "AHORRA", promoLabel: "LIKES AZULES", label: "50 Likes Azules 💙" },
 ] as const;
 export type CreditPackage = (typeof CREDIT_PACKAGES)[number];
 export const GRAN_LIGA_PACKAGE_ID = "gran-liga-100";
+
+/** A Blue Like (Super Like) costs 100 coins and pays the recipient 20 coins. */
+export const BLUE_LIKE_COST = 100;
+export const BLUE_LIKE_RECIPIENT_REWARD = 20;
+
+/** One-time welcome withdrawal: 500 coins ~= US$0.04, once per verified user. */
+export const WELCOME_WITHDRAWAL_COINS = 500;
+export const WELCOME_WITHDRAWAL_USD = 0.04;
+/** Minimum coin balance required for normal withdrawals after the welcome gift. */
+export const WITHDRAWAL_MIN_COINS = 12_500;
+export const GRAN_LIGA_WITHDRAWAL_MIN_COINS = 62_500;
 
 export type PlanId = "free" | "pro" | "premium";
 export const PLANS = [

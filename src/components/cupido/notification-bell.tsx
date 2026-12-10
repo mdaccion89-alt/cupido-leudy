@@ -32,6 +32,7 @@ function attachNotificationActors(rows: NotificationRow[], actors: Map<string, A
 function notificationIcon(kind: string | null): string {
   if (kind === "interest" || kind === "interested") return "💘";
   if (kind === "like") return "❤️";
+  if (kind === "blue_like") return "💙";
   if (kind === "profile_like") return "💗";
   if (kind === "comment") return "💬";
   if (kind === "comment_reply") return "↩️";
@@ -43,6 +44,7 @@ function notificationIcon(kind: string | null): string {
   if (kind === "support_ticket" || kind === "support_reply") return "🎫";
   if (kind === "report") return "🚩";
   if (kind === "verification" || kind === "withdrawal_paid") return "✅";
+  if (kind === "welcome_withdrawal") return "💙";
   if (kind === "gift" || kind === "live_gift") return "🎁";
   return "🔔";
 }

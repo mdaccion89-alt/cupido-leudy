@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CreditCard, Gift, Loader2, Play, Wallet } from "lucide-react";
+import { CheckCircle2, CreditCard, Gift, Loader2, Play, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { ReferralCard } from "@/components/cupido/referral-card";
@@ -22,7 +22,7 @@ import { PayPalCheckoutScreen } from "@/components/cupido/paypal-checkout-screen
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useAccount, useSiteSettings } from "@/lib/account";
-import { CREDIT_PACKAGES, GRAN_LIGA_PACKAGE_ID } from "@/lib/credits";
+import { CREDIT_PACKAGES, GRAN_LIGA_PACKAGE_ID, WELCOME_WITHDRAWAL_COINS, WELCOME_WITHDRAWAL_USD } from "@/lib/credits";
 import { loadPaypalClientId } from "@/lib/paypal-public";
 import {
   COUNTRIES,
@@ -145,6 +145,55 @@ function StorePage() {
         .limit(10);
       if (error) throw error;
       return data ?? [];
+    },
+  });
+
+  const welcomeStatus = useQuery({
+    queryKey: ["cupido-welcome-withdrawal", viewerId],
+    enabled: Boolean(viewerId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("is_verified,verification_status,welcome_withdrawal_used,email")
+        .eq("id", viewerId!)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const [welcomeEmail, setWelcomeEmail] = useState("");
+  useEffect(() => {
+    if (!welcomeEmail && welcomeStatus.data?.email) setWelcomeEmail(welcomeStatus.data.email);
+  }, [welcomeStatus.data?.email, welcomeEmail]);
+
+  const claimWelcome = useMutation({
+    mutationFn: async () => {
+      const email = welcomeEmail.trim();
+      if (!isValidWithdrawalEmail(email)) throw new Error("Ingresa un correo electrónico de PayPal válido.");
+      const { data: withdrawalId, error } = await supabase.rpc("cupido_claim_welcome_withdrawal", {
+        _paypal_email: email,
+      });
+      if (error) throw error;
+      if (!withdrawalId) throw new Error("No se recibió la confirmación del retiro.");
+      return withdrawalId;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["cupido-welcome-withdrawal", viewerId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
+      void account.refresh();
+      toast.success("¡Retiro de bienvenida solicitado! El Admin Supremo lo revisará.");
+    },
+    onError: (error) => {
+      const message = readableErrorMessage(error, "No se pudo solicitar el retiro de bienvenida.");
+      if (message.includes("WELCOME_WITHDRAWAL_ALREADY_USED")) {
+        toast.error("Ya reclamaste tu retiro de bienvenida.");
+      } else if (message.includes("VERIFICATION_REQUIRED")) {
+        toast.error("Completa la verificación de identidad para reclamar el bono.");
+      } else if (message.includes("INSUFFICIENT_COINS")) {
+        toast.error(`Necesitas ${WELCOME_WITHDRAWAL_COINS.toLocaleString("es")} monedas para el retiro de bienvenida.`);
+      } else {
+        toast.error(message);
+      }
     },
   });
 
@@ -529,6 +578,54 @@ function StorePage() {
             )}
           </section>
       </PayPalCheckoutScreen>}
+
+      {!account.isReviewMode && <section className="mb-8 rounded-3xl border border-sky-400/30 bg-gradient-to-br from-sky-500/15 via-[#0b1220] to-pink-500/10 p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-sky-300" />
+          <h2 className="font-display text-xl text-white">Bono de bienvenida</h2>
+          <span className="ml-auto rounded-full border border-sky-300/40 bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-sky-100">SOLO UNA VEZ</span>
+        </div>
+        {!viewerId ? (
+          <p className="text-sm text-white/70">Inicia sesión para reclamar tu retiro de bienvenida de US${WELCOME_WITHDRAWAL_USD.toFixed(2)}.</p>
+        ) : welcomeStatus.isLoading ? (
+          <p className="flex items-center gap-2 text-sm text-white/60"><Loader2 className="size-4 animate-spin" /> Revisando tu bono…</p>
+        ) : welcomeStatus.data?.welcome_withdrawal_used ? (
+          <p className="flex items-center gap-2 text-sm text-emerald-200"><CheckCircle2 className="size-4" /> Ya reclamaste tu retiro de bienvenida.</p>
+        ) : !(welcomeStatus.data?.is_verified || (welcomeStatus.data?.verification_status ?? "").toLowerCase() === "approved") ? (
+          <p className="text-sm text-white/70">
+            Verifica tu identidad con una selfie para reclamar US${WELCOME_WITHDRAWAL_USD.toFixed(2)} en tu primera retirada.{" "}
+            <Link to="/perfil" className="font-semibold text-sky-200 underline">Verificarme</Link>
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-white/70">
+              Reclama US${WELCOME_WITHDRAWAL_USD.toFixed(2)} una sola vez. Se usan {WELCOME_WITHDRAWAL_COINS.toLocaleString("es")} monedas brillantes y el retiro queda pendiente de aprobación del Admin Supremo.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="email"
+                inputMode="email"
+                placeholder="correo de PayPal"
+                value={welcomeEmail}
+                onChange={(event) => setWelcomeEmail(event.target.value)}
+                className="border-sky-300/30 bg-white/5 text-white placeholder:text-white/40"
+              />
+              <Button
+                type="button"
+                className="gap-2 bg-sky-500 text-white hover:bg-sky-400"
+                disabled={claimWelcome.isPending}
+                onClick={() => claimWelcome.mutate()}
+              >
+                {claimWelcome.isPending ? <Loader2 className="size-4 animate-spin" /> : <Gift className="size-4" />}
+                Reclamar US${WELCOME_WITHDRAWAL_USD.toFixed(2)}
+              </Button>
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-white/50">
+              <CoinIcon className="size-3.5" /> Saldo actual: {Number.isFinite(account.balance) ? account.balance.toLocaleString("es") : "∞"} monedas brillantes
+            </p>
+          </div>
+        )}
+      </section>}
 
       {!account.isReviewMode && <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
