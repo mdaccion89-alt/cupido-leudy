@@ -319,7 +319,7 @@ export async function fetchFeed(options: {
   return { posts, liked: engagement.liked, disliked: engagement.disliked, saved: engagement.saved };
 }
 
-export async function createPost(input: { userId: string; caption: string; title?: string; url?: string; isVideo?: boolean; kind?: "photo" | "video" | "text"; sharedPostId?: string; filterName?: MediaFilterId; emojiOverlay?: string; hideLikes?: boolean; hideComments?: boolean }): Promise<string> {
+export async function createPost(input: { userId: string; caption: string; title?: string; url?: string; isVideo?: boolean; kind?: "photo" | "video" | "text"; sharedPostId?: string; filterName?: MediaFilterId; emojiOverlay?: string; hideLikes?: boolean; hideComments?: boolean; startTime?: number | null; endTime?: number | null }): Promise<string> {
   const kind = input.kind ?? (input.isVideo ? "video" : "photo");
   const values = {
       user_id: input.userId,

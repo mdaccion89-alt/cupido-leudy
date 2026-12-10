@@ -38,6 +38,7 @@ import {
   type FeedPost,
   type PostComment,
 } from "@/lib/posts";
+import { isDemoPostId, mergeDemoVideos } from "@/lib/demo-videos";
 
 type TikTokFeedProps = { initialPostId?: string | undefined; searchTerm?: string | undefined; embedded?: boolean | undefined };
 
@@ -107,7 +108,10 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
 
   const feed = useQuery({
     queryKey: ["cupido-tiktok-feed", viewerId, followingOnly, searchTerm?.trim() ?? ""],
-    queryFn: () => fetchFeed({ viewerId, videoOnly: true, limit: 80, followingOnly, searchTerm }),
+    queryFn: async () => {
+      const result = await fetchFeed({ viewerId, videoOnly: true, limit: 80, followingOnly, searchTerm });
+      return { ...result, posts: mergeDemoVideos(result.posts ?? [], 80) };
+    },
     staleTime: 0,
   });
   const posts = feed.data?.posts ?? [];
@@ -246,7 +250,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         setMuted(true);
       });
     });
-    if (currentPost) void registerPostView(currentPost.id).catch(() => undefined);
+    if (currentPost && !isDemoPostId(currentPost.id)) void registerPostView(currentPost.id).catch(() => undefined);
   }, [currentIndex, currentPost?.id]);
 
   useEffect(() => {
@@ -297,9 +301,12 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   };
 
   const likeMutation = useMutation({
-    mutationFn: async (post: FeedPost) => togglePostLike(post.id, likedIds.has(post.id)),
+    mutationFn: async (post: FeedPost) => {
+      if (isDemoPostId(post.id)) return !(likedLocal[post.id] ?? likedIds.has(post.id));
+      return togglePostLike(post.id, likedIds.has(post.id));
+    },
     onMutate: (post) => {
-      setLikedLocal((current) => ({ ...current, [post.id]: !likedIds.has(post.id) }));
+      setLikedLocal((current) => ({ ...current, [post.id]: !(current[post.id] ?? likedIds.has(post.id)) }));
     },
     onSuccess: async (next, post) => {
       toast.success(next ? "❤️ Te gusta" : "Te gusta eliminado");
@@ -321,9 +328,12 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (post: FeedPost) => togglePostSave(post.id, savedIds.has(post.id)),
+    mutationFn: async (post: FeedPost) => {
+      if (isDemoPostId(post.id)) return !(savedLocal[post.id] ?? savedIds.has(post.id));
+      return togglePostSave(post.id, savedIds.has(post.id));
+    },
     onMutate: (post) => {
-      setSavedLocal((current) => ({ ...current, [post.id]: !savedIds.has(post.id) }));
+      setSavedLocal((current) => ({ ...current, [post.id]: !(current[post.id] ?? savedIds.has(post.id)) }));
     },
     onSuccess: async (next, post) => {
       toast.success(next ? "Video guardado" : "Video quitado de Guardados");
@@ -514,8 +524,8 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   const isSupremeAdmin = session?.user.email?.trim().toLowerCase() === "leudyfeliz81@gmail.com";
 
   return (
-    <FeedShell translate="no" className={embedded ? "relative h-[calc(100dvh_-_10.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full overflow-hidden bg-black text-white md:h-[calc(100dvh_-_6.5rem_-_env(safe-area-inset-top))]" : "fixed inset-0 z-20 h-[100dvh] overflow-hidden bg-black text-white"}>
-      <div ref={containerRef} translate="no" className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <FeedShell translate="no" className={embedded ? "relative h-[calc(100dvh_-_10.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full overflow-hidden bg-[#09090F] text-white md:h-[calc(100dvh_-_6.5rem_-_env(safe-area-inset-top))]" : "fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 overflow-hidden bg-[#09090F] text-white md:top-[calc(3.5rem+env(safe-area-inset-top))] md:bottom-0"}>
+      <div ref={containerRef} translate="no" className="mx-auto h-full w-full max-w-[560px] snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {posts.map((post, index) => {
           const isLiked = likedLocal[post.id] ?? likedIds.has(post.id);
           const isSaved = savedLocal[post.id] ?? savedIds.has(post.id);
@@ -536,8 +546,17 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                   if (!viewerId) { toast.error("Inicia sesión para dar me gusta."); return; }
                   if (!(likedLocal[post.id] ?? likedIds.has(post.id))) likeMutation.mutate(post);
                 }}
-                onTimeUpdate={(event) => reportWatch(post.id, event.currentTarget.currentTime)}
-                className="absolute inset-0 h-full w-full bg-black object-cover"
+                onTimeUpdate={(event) => {
+                  const v = event.currentTarget;
+                  if (typeof post.start_time === "number" && v.currentTime < post.start_time) v.currentTime = post.start_time;
+                  if (typeof post.end_time === "number" && post.end_time > 0 && v.currentTime >= post.end_time) { v.currentTime = typeof post.start_time === "number" ? post.start_time : 0; void v.play().catch(() => undefined); }
+                  reportWatch(post.id, v.currentTime);
+                }}
+                onLoadedMetadata={(event) => {
+                  const v = event.currentTarget;
+                  if (typeof post.start_time === "number" && post.start_time > 0 && v.currentTime < post.start_time) v.currentTime = post.start_time;
+                }}
+                className="absolute inset-0 m-auto h-full max-h-full w-full max-w-full bg-[#09090F] object-contain"
                 style={{ filter: mediaFilterCss(post.filter_name) }}
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/85" />

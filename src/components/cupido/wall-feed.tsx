@@ -77,6 +77,10 @@ export function WallFeed({
   const [emojiOverlay, setEmojiOverlay] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ file: File; filter: MediaFilterId } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(30);
+  const [trimDuration, setTrimDuration] = useState(0);
+  const trimVideoRef = useRef<HTMLVideoElement | null>(null);
   const [followingOnly, setFollowingOnly] = useState(initialFollowingOnly);
   const [feedLimit, setFeedLimit] = useState(24);
   const [uploading, setUploading] = useState(false);
@@ -351,7 +355,7 @@ export function WallFeed({
       const { data: publicData } = supabase.storage.from(uploadedBucket).getPublicUrl(path);
       const url = publicData?.publicUrl ?? "";
       if (!url) throw new Error("No se pudo obtener la URL pública del archivo.");
-      await createPost({ userId: viewerId, caption, title, url, isVideo, filterName: filter, emojiOverlay: serializeEmojiOverlay(emojiOverlay), hideLikes, hideComments });
+      await createPost({ userId: viewerId, caption, title, url, isVideo, filterName: filter, emojiOverlay: serializeEmojiOverlay(emojiOverlay), hideLikes, hideComments, startTime: isVideo ? trimStart : null, endTime: isVideo ? trimEnd : null });
       setCaption("");
       setTitle("");
       setDraft(null);
@@ -448,11 +452,59 @@ export function WallFeed({
           <p className="mb-3 text-sm font-semibold text-white">Vista previa</p>
           <div className="relative overflow-hidden rounded-xl bg-black">
           {isVideoFile(draft.file) ? (
-            <video src={previewUrl} controls playsInline webkit-playsinline="true" className="mx-auto aspect-[9/16] max-h-[70dvh] w-full max-w-sm rounded-xl bg-black object-cover" style={{ filter: mediaFilterCss(draft.filter) }} />
+            <div className="mx-auto w-full max-w-sm">
+              <video
+                ref={trimVideoRef}
+                src={previewUrl}
+                controls
+                playsInline
+                webkit-playsinline="true"
+                className="aspect-[9/16] max-h-[60dvh] w-full rounded-xl bg-[#09090F] object-contain"
+                style={{ filter: mediaFilterCss(draft.filter) }}
+                onLoadedMetadata={(e) => {
+                  const d = Math.floor(e.currentTarget.duration || 0);
+                  setTrimDuration(d);
+                  setTrimStart(0);
+                  setTrimEnd(Math.min(30, d || 30));
+                }}
+                onTimeUpdate={(e) => {
+                  const v = e.currentTarget;
+                  if (v.currentTime < trimStart) v.currentTime = trimStart;
+                  if (trimEnd > trimStart && v.currentTime >= trimEnd) { v.currentTime = trimStart; void v.play().catch(() => undefined); }
+                }}
+              />
+              <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-white">
+                <p className="font-semibold text-pink-100">Recortar video (máx. 30s)</p>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-white/70"><span>Inicio: {trimStart}s</span><span>Fin: {trimEnd}s</span><span>Duración: {Math.max(0, trimEnd - trimStart)}s</span></div>
+                <label className="block">Inicio
+                  <input type="range" min={0} max={Math.max(0, trimDuration)} value={trimStart} onChange={(e) => {
+                    const v = Number(e.target.value);
+                    const nextStart = Math.min(v, Math.max(0, trimEnd - 1));
+                    setTrimStart(Math.max(0,nextStart));
+                    const minEnd = Math.max(0,nextStart) + 1;
+                    let nextEnd = trimEnd;
+                    if (nextEnd < minEnd) nextEnd = minEnd;
+                    if (nextEnd - Math.max(0,nextStart) > 30) nextEnd = Math.max(0,nextStart) + 30;
+                    if (trimDuration) nextEnd = Math.min(nextEnd, trimDuration);
+                    setTrimEnd(nextEnd);
+                    if (trimVideoRef.current) trimVideoRef.current.currentTime = Math.max(0,nextStart);
+                  }} className="mt-1 w-full" />
+                </label>
+                <label className="block">Fin
+                  <input type="range" min={1} max={Math.max(1, trimDuration || 30)} value={trimEnd} onChange={(e) => {
+                    let v = Number(e.target.value);
+                    v = Math.max(trimStart + 1, v);
+                    v = Math.min(v, trimStart + 30);
+                    if (trimDuration) v = Math.min(v, trimDuration);
+                    setTrimEnd(v);
+                  }} className="mt-1 w-full" />
+                </label>
+                <p className="text-[11px] text-white/60">El feed reproducirá solo el tramo seleccionado.</p>
+              </div>
+            </div>
           ) : (
-            <img src={previewUrl} alt="Vista previa de la publicación" className="max-h-80 w-full rounded-xl bg-black object-contain" style={{ filter: mediaFilterCss(draft.filter) }} />
+            <img src={previewUrl} alt="Vista previa de la publicación" className="max-h-80 w-full rounded-xl bg-[#09090F] object-contain" style={{ filter: mediaFilterCss(draft.filter) }} />
           )}
-          </div>
           <div className="mt-3 flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={uploading}>
               Quitar

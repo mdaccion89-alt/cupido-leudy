@@ -94,9 +94,9 @@ No se permite el acceso ni la publicación de contenido por menores. Si detectas
 
 export const LOOKING_FOR = [
   { value: "amistad", label: "Amistad", emoji: "🤝" },
-  { value: "citas", label: "Citas", emoji: "💕" },
-  { value: "amor", label: "Amor verdadero", emoji: "💘" },
-  { value: "serio", label: "Algo serio", emoji: "💍" },
+  { value: "conocer", label: "Conocer gente", emoji: "🤝" },
+  { value: "amistad", label: "Amistad", emoji: "✨" },
+  { value: "charlar", label: "Charlar", emoji: "💬" },
   { value: "diversion", label: "Diversión", emoji: "🎉" },
 ] as const;
 

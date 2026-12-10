@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+﻿import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -61,9 +61,9 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">PÃ¡gina no encontrada</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          La página que buscas no existe o fue movida.
+          La pÃ¡gina que buscas no existe o fue movida.
         </p>
         <div className="mt-6">
           <Link
@@ -86,7 +86,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Error técnico
+          Error tÃ©cnico
         </h1>
         <pre className="mt-2 max-w-full break-words whitespace-pre-wrap text-left font-mono text-xs text-red-300">
           {error instanceof Error ? error.message : String(error)}
@@ -129,13 +129,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover",
       },
-      { title: `${BRAND} — ${SLOGAN}` },
+      { title: `${BRAND} â€” ${SLOGAN}` },
       {
         name: "description",
         content: `${SLOGAN}. Chatea, haz llamadas en vivo y verifica tu perfil con la insignia azul de ${BRAND}.`,
       },
       { name: "author", content: BRAND },
-      { property: "og:title", content: `${BRAND} — ${SLOGAN}` },
+      { property: "og:title", content: `${BRAND} â€” ${SLOGAN}` },
       {
         property: "og:description",
         content: `${SLOGAN}. Chat, llamadas en vivo y Lives con seguridad verificada.`,
@@ -273,7 +273,7 @@ function GlobalFeedBanner() {
         (id) => (
           <div className="pointer-events-auto flex w-[min(92vw,28rem)] items-start gap-3 rounded-2xl border border-pink-300/25 bg-[#17130f]/95 px-4 py-3 text-left shadow-[0_18px_50px_-24px_rgba(244,63,94,0.75)] backdrop-blur-xl">
             {image ? <img src={image} alt="" className="size-10 shrink-0 rounded-xl object-cover ring-1 ring-white/15" /> : null}
-            <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-white">{text || "Cupido Leudy ❤️"}</p>
+            <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-white">{text || "Cupido Leudy â¤ï¸"}</p>
             <button
               type="button"
               aria-label="Cerrar aviso"
@@ -354,9 +354,8 @@ function RootComponent() {
   const [messageKeyboardOpen, setMessageKeyboardOpen] = useState(false);
   const isMessageRoute = pathname === "/chat" || pathname === "/mensajes";
   const isDownloadRoute = pathname === "/descargar";
-  const immersiveVideos = pathname === "/" || pathname.startsWith("/videos");
   const immersiveMessages = pathname === "/chat";
-  const immersive = immersiveVideos || immersiveMessages;
+  const immersive = immersiveMessages;
 
   useEffect(() => {
     if (!isMessageRoute) {
@@ -491,14 +490,14 @@ function GlobalComposer() {
           <WallFeed composerOnly />
         ) : (
           <div className="space-y-3 py-2 text-sm text-white/70">
-            <p>Inicia sesión para publicar en tu muro y monetizar tu contenido.</p>
+            <p>Inicia sesiÃ³n para publicar en tu muro y monetizar tu contenido.</p>
             <Link
               to="/auth"
               search={{ ref: "" }}
               onClick={() => setOpen(false)}
               className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-rose-500 to-fuchsia-600 px-4 py-2 text-sm font-semibold text-white"
             >
-              Iniciar sesión
+              Iniciar sesiÃ³n
             </Link>
           </div>
         )}
@@ -593,7 +592,7 @@ function LoginMetadataSetup() {
         localStorage.setItem(cacheKey, String(Date.now()));
       })
       .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError")) console.warn("[profile] No se pudo guardar país e idioma detectados.");
+        if (!(error instanceof DOMException && error.name === "AbortError")) console.warn("[profile] No se pudo guardar paÃ­s e idioma detectados.");
       })
       .finally(() => window.clearTimeout(timeout));
     return () => { window.clearTimeout(timeout); controller.abort(); };
@@ -601,3 +600,4 @@ function LoginMetadataSetup() {
 
   return null;
 }
+

@@ -3,7 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
-import { ClipboardList, Coins, Gamepad2, Loader2, RefreshCw, RotateCw, Scissors, Sparkles, Ticket, Trophy } from "lucide-react";
+import { ClipboardList, Coins, Dices, Gamepad2, Gift, Loader2, RefreshCw, RotateCw, Scissors, Sparkles, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { Button } from "@/components/ui/button";
@@ -337,20 +337,33 @@ function JuegosPage() {
           </Button>
         </section>
 
-        <section className="rounded-3xl border border-amber-300/25 bg-amber-500/[0.08] p-5">
+        <section className="rounded-3xl border border-violet-300/25 bg-violet-500/[0.08] p-5">
           <div className="mb-3 flex items-center gap-2">
-            <span className="grid size-10 place-items-center rounded-xl bg-amber-400/20 text-amber-200"><Coins className="size-5" /></span>
+            <span className="grid size-10 place-items-center rounded-xl bg-violet-400/20 text-violet-200"><Gift className="size-5" /></span>
             <div>
-              <h2 className="font-display text-lg text-white">Ofertas</h2>
-              <p className="text-xs text-muted-foreground">Compra monedas o reclama recompensas diarias.</p>
+              <h2 className="font-display text-lg text-white">Cofre Misterioso</h2>
+              <p className="text-xs text-muted-foreground">Abre un cofre y gana monedas sorpresa.</p>
             </div>
           </div>
-          <p className="mb-4 text-sm text-white/70">Aprovecha los paquetes con descuento y las misiones para seguir jugando.</p>
-          <Button asChild className="w-full">
-            <Link to="/tienda">Ver ofertas</Link>
+          <div className="my-4 grid place-items-center rounded-2xl border border-white/10 bg-black/20 py-8 text-5xl">🎁</div>
+          <Button className="w-full gap-2" variant="secondary" onClick={() => void play("cofre")} disabled={busy !== null || !session}>
+            {busy === "cofre" ? <Loader2 className="size-4 animate-spin" /> : <Gift className="size-4" />} Abrir cofre
           </Button>
         </section>
-      </div>
+
+        <section className="rounded-3xl border border-cyan-300/25 bg-cyan-500/[0.08] p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="grid size-10 place-items-center rounded-xl bg-cyan-400/20 text-cyan-200"><Dices className="size-5" /></span>
+            <div>
+              <h2 className="font-display text-lg text-white">Dado de la Suerte</h2>
+              <p className="text-xs text-muted-foreground">Lanza el dado y gana según tu número.</p>
+            </div>
+          </div>
+          <div className="my-4 grid place-items-center rounded-2xl border border-white/10 bg-black/20 py-8 text-5xl">🎲</div>
+          <Button className="w-full gap-2" onClick={() => void play("dado")} disabled={busy !== null || !session}>
+            {busy === "dado" ? <Loader2 className="size-4 animate-spin" /> : <Dices className="size-4" />} Lanzar dado
+          </Button>
+        </section>
 
       <section className="mt-6 rounded-3xl border border-fuchsia-300/25 bg-fuchsia-500/[0.07] p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

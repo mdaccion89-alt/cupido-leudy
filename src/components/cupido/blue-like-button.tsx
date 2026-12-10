@@ -70,6 +70,7 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
   };
 
   const send = async () => {
+    if (String(targetId).startsWith("demo-user-")) { toast.success("Blue Like enviado (demo) 💙"); setSentLocally(true); return; }
     if (!account.userId) {
       toast.error("Inicia sesión para enviar un Like Azul.");
       return;
