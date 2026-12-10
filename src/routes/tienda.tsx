@@ -6,6 +6,7 @@ import { CheckCircle2, CreditCard, Gift, Loader2, Play, Sparkles, Wallet } from 
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { ReferralCard } from "@/components/cupido/referral-card";
+import { DailyReward } from "@/components/cupido/daily-reward";
 import { ReviewModeCard } from "@/components/cupido/review-mode-card";
 import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
 import { GiftGrid } from "@/components/cupido/gift-grid";
@@ -401,8 +402,9 @@ function StorePage() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-white">Tienda</h1>
-          <p className="text-sm text-muted-foreground">Monedas brillantes, 99 regalos y retiros de Cupido Leudy.</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-200/80">Ofertas y recompensas</p>
+          <h1 className="font-display text-3xl text-white">Ofertas</h1>
+          <p className="text-sm text-muted-foreground">Gana monedas, sube tu racha y compra Likes Azules con descuento.</p>
         </div>
         <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 px-5 py-3 text-right">
           <p className="flex items-center justify-end gap-1.5 text-xs uppercase tracking-wide text-amber-200/80">
@@ -414,7 +416,42 @@ function StorePage() {
         </div>
       </header>
 
-      <ReferralCard userId={viewerId} />
+      <section className="mb-6">
+        <div className="mb-3 flex items-center gap-2">
+          <Gift className="size-5 text-amber-300" />
+          <h2 className="font-display text-xl text-white">Misiones y recompensas</h2>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DailyReward />
+          <div className="grid gap-3">
+            <a href="#invitar" className="flex items-center gap-3 rounded-2xl border border-pink-300/25 bg-pink-500/[0.08] p-4 transition active:scale-[0.99]">
+              <span className="grid size-11 place-items-center rounded-xl bg-pink-500/20 text-xl">💌</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-white">Invitar amigos</span>
+                <span className="block text-xs text-white/60">+100 monedas por cada amigo activo</span>
+              </span>
+            </a>
+            <Link to="/videos" search={{ post: undefined }} className="flex items-center gap-3 rounded-2xl border border-sky-300/25 bg-sky-500/[0.08] p-4 transition active:scale-[0.99]">
+              <span className="grid size-11 place-items-center rounded-xl bg-sky-500/20 text-xl">🎬</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-white">Misión: ver videos</span>
+                <span className="block text-xs text-white/60">Entra al feed y sube tu racha diaria</span>
+              </span>
+            </Link>
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 opacity-80">
+              <span className="grid size-11 place-items-center rounded-xl bg-amber-400/15 text-xl">🎡</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-white">Ruleta giratoria</span>
+                <span className="block text-xs text-white/60">Próximamente · premios sorpresa</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="invitar" className="scroll-mt-20">
+        <ReferralCard userId={viewerId} />
+      </div>
 
       {account.isReviewMode && <ReviewModeCard className="mb-6" />}
 

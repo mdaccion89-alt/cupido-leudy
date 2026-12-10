@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Bookmark, Download, Flag, Heart, Loader2, MessageCircle, MoreHorizontal, Pause, Play, Send, Share2, Volume2, VolumeX, X } from "lucide-react";
@@ -9,10 +9,13 @@ import { RichPostText } from "@/components/cupido/rich-post-text";
 import { AdminBoostedViewsEditor } from "@/components/cupido/admin-boosted-views-editor";
 import { GranLigaStar, VerifiedBadge } from "@/components/cupido/verified-badge";
 import { MentionInput } from "@/components/cupido/mention-input";
+import { BlueLikeButton } from "@/components/cupido/blue-like-button";
+import { CoinIcon } from "@/components/cupido/coin-icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { blockUser, reportUser } from "@/lib/safety";
+import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
 import { mediaFilterCss } from "@/lib/media-filters";
 import { maybeShowInterstitialAd } from "@/lib/admob";
@@ -39,11 +42,6 @@ import {
 type TikTokFeedProps = { initialPostId?: string | undefined; searchTerm?: string | undefined; embedded?: boolean | undefined };
 
 type SharePerson = { id: string; display_name: string };
-
-const WallFeed = lazy(async () => {
-  const module = await import("@/components/cupido/wall-feed");
-  return { default: module.WallFeed };
-});
 
 function errorMessage(value: unknown, fallback: string): string {
   return databaseErrorMessage(value, fallback);
@@ -83,6 +81,7 @@ function ActionButton({
 
 export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikTokFeedProps) {
   const { session } = useAuth();
+  const account = useAccount();
   const viewerId = session?.user.id ?? null;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -105,7 +104,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   const [savedLocal, setSavedLocal] = useState<Record<string, boolean>>({});
   const [playFeedback, setPlayFeedback] = useState<{ postId: string; playing: boolean } | null>(null);
   const [downloadState, setDownloadState] = useState<{ postId: string; progress: number | null } | null>(null);
-  const [publishOpen, setPublishOpen] = useState(false);
 
   const feed = useQuery({
     queryKey: ["cupido-tiktok-feed", viewerId, followingOnly, searchTerm?.trim() ?? ""],
@@ -517,15 +515,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
 
   return (
     <FeedShell translate="no" className={embedded ? "relative h-[calc(100dvh_-_10.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full overflow-hidden bg-black text-white md:h-[calc(100dvh_-_6.5rem_-_env(safe-area-inset-top))]" : "fixed inset-0 z-20 h-[100dvh] overflow-hidden bg-black text-white"}>
-      {!embedded && <Button type="button" onClick={() => setPublishOpen(true)} className="absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)] z-[60] gap-2 shadow-lg"><span>＋</span> Publicar</Button>}
-      <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
-        <DialogContent className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-3 top-auto z-[9999] max-h-[85dvh] w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto overscroll-contain rounded-t-3xl border-white/10 bg-zinc-950 pb-8 text-white sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl">
-          <DialogHeader><DialogTitle>Publicar</DialogTitle></DialogHeader>
-          <Suspense fallback={<p className="p-5 text-center text-sm text-muted-foreground">Cargando editor…</p>}>
-            <WallFeed composerOnly showScopeTabs={false} />
-          </Suspense>
-        </DialogContent>
-      </Dialog>
       <div ref={containerRef} translate="no" className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {posts.map((post, index) => {
           const isLiked = likedLocal[post.id] ?? likedIds.has(post.id);
@@ -582,25 +571,12 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                 }}>
                   <Heart className={`size-6 ${isLiked ? "fill-pink-500 text-pink-500" : ""}`} />
                 </ActionButton>
+                {post.user_id !== viewerId && <BlueLikeButton targetId={post.user_id} postId={post.id} compact />}
                 {!post.hide_comments && <ActionButton label="Comentarios" count={post.comments_count} onClick={() => setCommentsPostId(post.id)}>
                   <MessageCircle className="size-6 fill-white/10" />
                 </ActionButton>}
-                <ActionButton label="Guardar" count={isSaved ? "Guardado" : "Guardar"} active={isSaved} onClick={() => {
-                  if (!viewerId) { toast.error("Inicia sesión para guardar videos."); return; }
-                  saveMutation.mutate(post);
-                }}>
-                  <Bookmark className={`size-6 ${isSaved ? "fill-amber-300 text-amber-300" : ""}`} />
-                </ActionButton>
                 <ActionButton label="Compartir" count={post.shares_count} onClick={() => setSharePostId(post.id)}>
                   <Share2 className="size-6" />
-                </ActionButton>
-                <ActionButton
-                  label={downloadState?.postId === post.id ? "Descargando video" : "Descargar"}
-                  count={downloadState?.postId === post.id ? downloadState.progress === null ? "Descargando…" : `${downloadState.progress}%` : undefined}
-                  disabled={Boolean(downloadState)}
-                  onClick={() => void downloadVideo(post)}
-                >
-                  {downloadState?.postId === post.id ? <Loader2 className="size-6 animate-spin" /> : <Download className="size-6" />}
                 </ActionButton>
                 {viewerId && viewerId === post.user_id && (
                   <details className="relative">
@@ -612,6 +588,12 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                       <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-white hover:bg-white/10">
                         <input type="checkbox" checked={post.hide_comments} onChange={(event) => void savePostVisibility(post, "hide_comments", event.target.checked)} /> Ocultar / desactivar comentarios
                       </label>
+                      <button type="button" className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-white hover:bg-white/10" onClick={() => { saveMutation.mutate(post); }}>
+                        <Bookmark className={`size-4 ${isSaved ? "fill-amber-300 text-amber-300" : ""}`} /> {isSaved ? "Quitar de guardados" : "Guardar video"}
+                      </button>
+                      <button type="button" disabled={Boolean(downloadState)} className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-white hover:bg-white/10 disabled:opacity-50" onClick={() => void downloadVideo(post)}>
+                        {downloadState?.postId === post.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {downloadState?.postId === post.id ? (downloadState.progress === null ? "Descargando…" : `${downloadState.progress}%`) : "Descargar video"}
+                      </button>
                       {isSupremeAdmin && <AdminBoostedViewsEditor
                         postId={post.id}
                         boostedViews={post.boosted_views}
@@ -631,6 +613,12 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                         className="border-b border-white/10 p-2"
                         onSaved={() => { void queryClient.invalidateQueries({ queryKey: ["cupido-tiktok-feed"] }); }}
                       />}
+                      <button type="button" className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/10" onClick={() => { saveMutation.mutate(post); }}>
+                        <Bookmark className={`size-4 ${isSaved ? "fill-amber-300 text-amber-300" : ""}`} /> {isSaved ? "Quitar de guardados" : "Guardar video"}
+                      </button>
+                      <button type="button" disabled={Boolean(downloadState)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/10 disabled:opacity-50" onClick={() => void downloadVideo(post)}>
+                        {downloadState?.postId === post.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {downloadState?.postId === post.id ? (downloadState.progress === null ? "Descargando…" : `${downloadState.progress}%`) : "Descargar video"}
+                      </button>
                       <button type="button" className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/10" onClick={() => void reportUser(post.user_id, "Video reportado desde el reproductor", post.id).then(() => toast.success("Reporte enviado al equipo de moderación.")).catch((error: unknown) => toast.error(errorMessage(error, "No se pudo enviar el reporte.")))}><Flag className="size-4" /> Reportar video</button>
                       <button type="button" className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-rose-200 hover:bg-white/10" onClick={() => void blockUser(post.user_id).then(async () => { toast.success("Usuario bloqueado. Sus videos se ocultarán."); await queryClient.invalidateQueries({ queryKey: ["cupido-tiktok-feed"] }); }).catch((error: unknown) => toast.error(errorMessage(error, "No se pudo bloquear al usuario.")))}><Ban className="size-4" /> Bloquear usuario</button>
                     </div>
@@ -660,33 +648,46 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         })}
       </div>
 
-      <div className="pointer-events-auto absolute inset-x-3 top-[calc(env(safe-area-inset-top)+3.8rem)] z-25 mx-auto max-w-md">
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
-        {!embedded && <button type="button" onClick={() => void navigate({ to: "/muro", search: { post: undefined, q: undefined } })} aria-label="Cerrar videos" className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/45 backdrop-blur">
-          <X className="size-5" />
-        </button>}
-        <div className="pointer-events-auto flex gap-1 rounded-full bg-black/45 p-1 backdrop-blur">
-          <button type="button" onClick={() => void navigate({ to: "/directo", search: { liveId: undefined } })} className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10">Live</button>
-          <button
-            type="button"
-            onClick={() => { setFollowingOnly(true); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${followingOnly ? "bg-white text-black" : "text-white/80"}`}
-          >
-            Siguiendo
-          </button>
-          <button
-            type="button"
-            onClick={() => { setFollowingOnly(false); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${!followingOnly ? "bg-white text-black" : "text-white/80"}`}
-          >
-            Para ti
-          </button>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.6rem)]">
+        <div className="flex items-center justify-between gap-2">
+          {!embedded ? (
+            <Link to="/videos" search={{ post: undefined }} aria-label="Cupido Leudy" className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/45 py-1.5 pl-2 pr-3 backdrop-blur-xl">
+              <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-rose-500 to-amber-300 text-sm">💘</span>
+              <span className="font-display text-xs font-black tracking-[0.16em] text-white">CUPIDO</span>
+            </Link>
+          ) : <span />}
+          <div className="flex items-center gap-1.5">
+            {!embedded && (
+              <Link to="/tienda" className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-black/55 py-1.5 pl-3 pr-1.5 text-xs font-bold text-amber-100 backdrop-blur-xl transition active:scale-95">
+                <CoinIcon className="size-4" />
+                <span className="tabular-nums">{account.loading ? "…" : Number.isFinite(account.balance) ? account.balance.toLocaleString("es") : "∞"}</span>
+                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Ofertas</span>
+              </Link>
+            )}
+            <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-xl active:scale-95">
+              {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+            </button>
+          </div>
         </div>
-        <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/45 backdrop-blur">
-          {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-        </button>
+        <div className="pointer-events-none mt-2 flex justify-center">
+          <div className="pointer-events-auto flex gap-1 rounded-full border border-white/10 bg-black/45 p-1 backdrop-blur">
+            <button type="button" onClick={() => void navigate({ to: "/directo", search: { liveId: undefined } })} className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10">Live</button>
+            <button
+              type="button"
+              onClick={() => { setFollowingOnly(true); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${followingOnly ? "bg-white text-black" : "text-white/80"}`}
+            >
+              Siguiendo
+            </button>
+            <button
+              type="button"
+              onClick={() => { setFollowingOnly(false); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${!followingOnly ? "bg-white text-black" : "text-white/80"}`}
+            >
+              Para ti
+            </button>
+          </div>
+        </div>
       </div>
 
       {feed.isLoading && (
@@ -704,7 +705,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
       {commentsPostId && !posts.find((post) => post.id === commentsPostId)?.hide_comments && (
         <div className="absolute inset-0 z-40 flex items-end" role="dialog" aria-label="Comentarios del video">
           <button type="button" aria-label="Cerrar comentarios" className="absolute inset-0 bg-black/60" onClick={() => { setCommentsPostId(null); setReplyTarget(null); }} />
-          <div className="relative flex h-[75dvh] w-full flex-col rounded-t-3xl border-t border-white/15 bg-zinc-950 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          <div className={`relative flex h-[75dvh] w-full flex-col rounded-t-3xl border-t border-white/15 bg-zinc-950 p-4 ${embedded ? "pb-[calc(env(safe-area-inset-bottom)+1rem)]" : "pb-[calc(env(safe-area-inset-bottom)+5.5rem)]"}`}>
             <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-white/25" />
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-lg text-white">Comentarios</h2>

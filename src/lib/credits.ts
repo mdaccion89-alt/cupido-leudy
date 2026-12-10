@@ -14,8 +14,8 @@ export const CREDIT_PACKAGES = [
   { id: "pack-80000", credits: 80000, price: "129.99", originalPrice: "199.99", discountLabel: "35%", label: "Admin Supremo" },
   { id: "gran-liga-100", credits: 1_000_000, price: "60.00", originalPrice: "100.00", discountLabel: "40%", label: "Diamante Gran Liga", featured: true },
   { id: "blue-5", credits: 500, price: "0.99", promoLabel: "LIKES AZULES", label: "5 Likes Azules 💙" },
-  { id: "blue-15", credits: 1500, price: "2.49", promoLabel: "LIKES AZULES", label: "15 Likes Azules 💙" },
-  { id: "blue-50", credits: 5000, price: "6.99", discountLabel: "AHORRA", promoLabel: "LIKES AZULES", label: "50 Likes Azules 💙" },
+  { id: "blue-15", credits: 1500, price: "2.49", promoLabel: "MÁS POPULAR", label: "15 Likes Azules 💙", featured: true },
+  { id: "blue-50", credits: 5000, price: "6.99", discountLabel: "AHORRA", promoLabel: "+20% EXTRA", label: "50 Likes Azules 💙" },
 ] as const;
 export type CreditPackage = (typeof CREDIT_PACKAGES)[number];
 export const GRAN_LIGA_PACKAGE_ID = "gran-liga-100";

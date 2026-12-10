@@ -23,6 +23,7 @@ import { Route as HistoriaRouteImport } from './routes/historia'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LlamadasRouteImport } from './routes/llamadas'
 import { Route as MuroRouteImport } from './routes/muro'
+import { Route as OfertasRouteImport } from './routes/ofertas'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as SiguiendoRouteImport } from './routes/siguiendo'
 import { Route as TiendaRouteImport } from './routes/tienda'
@@ -98,6 +99,11 @@ const MuroRoute = MuroRouteImport.update({
   path: '/muro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OfertasRoute = OfertasRouteImport.update({
+  id: '/ofertas',
+  path: '/ofertas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PerfilRoute = PerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
+  '/ofertas': typeof OfertasRoute
   '/perfil': typeof PerfilRoute
   '/siguiendo': typeof SiguiendoRoute
   '/tienda': typeof TiendaRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
+  '/ofertas': typeof OfertasRoute
   '/perfil': typeof PerfilRoute
   '/siguiendo': typeof SiguiendoRoute
   '/tienda': typeof TiendaRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/legal': typeof LegalRoute
   '/llamadas': typeof LlamadasRoute
   '/muro': typeof MuroRoute
+  '/ofertas': typeof OfertasRoute
   '/perfil': typeof PerfilRoute
   '/siguiendo': typeof SiguiendoRoute
   '/tienda': typeof TiendaRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/legal'
     | '/llamadas'
     | '/muro'
+    | '/ofertas'
     | '/perfil'
     | '/siguiendo'
     | '/tienda'
@@ -217,6 +227,7 @@ export interface FileRouteTypes {
     | '/legal'
     | '/llamadas'
     | '/muro'
+    | '/ofertas'
     | '/perfil'
     | '/siguiendo'
     | '/tienda'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/legal'
     | '/llamadas'
     | '/muro'
+    | '/ofertas'
     | '/perfil'
     | '/siguiendo'
     | '/tienda'
@@ -258,6 +270,7 @@ export interface RootRouteChildren {
   LegalRoute: typeof LegalRoute
   LlamadasRoute: typeof LlamadasRoute
   MuroRoute: typeof MuroRoute
+  OfertasRoute: typeof OfertasRoute
   PerfilRoute: typeof PerfilRoute
   SiguiendoRoute: typeof SiguiendoRoute
   TiendaRoute: typeof TiendaRoute
@@ -364,6 +377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MuroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ofertas': {
+      id: '/ofertas'
+      path: '/ofertas'
+      fullPath: '/ofertas'
+      preLoaderRoute: typeof OfertasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/perfil': {
       id: '/perfil'
       path: '/perfil'
@@ -410,6 +430,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalRoute: LegalRoute,
   LlamadasRoute: LlamadasRoute,
   MuroRoute: MuroRoute,
+  OfertasRoute: OfertasRoute,
   PerfilRoute: PerfilRoute,
   SiguiendoRoute: SiguiendoRoute,
   TiendaRoute: TiendaRoute,

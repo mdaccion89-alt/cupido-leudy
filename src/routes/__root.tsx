@@ -16,7 +16,7 @@ import { Star, Wallet, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
 import appCss from "../styles.css?url";
-import { BottomNav, RouteShortcuts } from "@/components/cupido/bottom-nav";
+import { BottomNav } from "@/components/cupido/bottom-nav";
 import { SiteHeader } from "@/components/studio/site-header";
 import { TermsModal } from "@/components/cupido/terms-modal";
 import { EscudoWidget } from "@/components/cupido/escudo-widget";
@@ -339,7 +339,7 @@ function RootComponent() {
   const [messageKeyboardOpen, setMessageKeyboardOpen] = useState(false);
   const isMessageRoute = pathname === "/chat" || pathname === "/mensajes";
   const isDownloadRoute = pathname === "/descargar";
-  const immersiveVideos = pathname.startsWith("/videos");
+  const immersiveVideos = pathname === "/" || pathname.startsWith("/videos");
   const immersiveMessages = pathname === "/chat";
   const immersive = immersiveVideos || immersiveMessages;
 
@@ -397,7 +397,6 @@ function RootComponent() {
         <AndroidBackHandler />
         <div className={`relative flex min-h-[100svh] flex-col overflow-x-hidden ${isDownloadRoute ? "min-h-[100dvh]" : "h-[100dvh]"}`}>
           {!immersive && !isDownloadRoute && <SiteHeader />}
-          {!immersive && !isDownloadRoute && <RouteShortcuts />}
           <div
             translate="no"
             className={`min-h-0 flex-1 overflow-x-hidden ${isDownloadRoute || immersive ? "overflow-hidden pb-0" : "overflow-y-auto overscroll-y-contain pb-[calc(4.5rem+env(safe-area-inset-bottom))]"}`}
@@ -405,7 +404,7 @@ function RootComponent() {
             <GlobalFeedBanner />
             <AccountScopedOutlet />
           </div>
-          {!immersive && !isDownloadRoute && !messageKeyboardOpen && <BottomNav />}
+          {!isDownloadRoute && !immersiveMessages && !messageKeyboardOpen && <BottomNav />}
         </div>
         {!isDownloadRoute && <EscudoWidget />}
         {!isDownloadRoute && <TermsModal />}
