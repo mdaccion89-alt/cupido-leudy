@@ -92,138 +92,36 @@ function JuegosPage() {
 
   const play = async (game: string, payload: Record<string, unknown> = {}) => {
     if (!session) {
-      toast.error("Inicia sesión para jugar y ganar monedas reales.");
+      toast.error("Inicia sesión para jugar y ganar monedas.");
       return;
     }
     setBusy(game);
     try {
-      const { data, error } = await rpcClient.rpc("cupido_play_game", { _game: game, _payload: payload });
-      if (error) {
-        const message = error.message || "";
-        if (error.code === "PGRST202" || /could not find the function/i.test(message)) {
-          toast.error("Los juegos se están activando. Vuelve en un momento.");
-          return;
-        }
-        if (message.includes("GAME_DAILY_LIMIT")) {
-          toast.error("Alcanzaste el límite de partidas de hoy. Vuelve mañana.");
-          return;
-        }
-        if (message.includes("NOT_AUTHENTICATED")) {
-          toast.error("Inicia sesión para jugar.");
-          return;
-        }
-        throw error;
+      const isNewGame = game === "cofre" || game === "dado";
+      const { data, error } = await rpcClient.rpc(isNewGame ? "cupido_play_game_plus" : "cupido_play_game", { _game: game, _payload: payload });
+      if (error) throw error;
+      const result = (data ?? {}) as { ok?: boolean; reward?: number; balance?: number; already_played?: boolean; played?: boolean; message?: string };
+      if (result.already_played || result.played) {
+        toast.info(result.message ?? "Ya jugaste en este periodo. Vuelve más tarde.");
+        return;
       }
-      const coins = Number(data ?? 0);
-      setLastReward({ game, coins });
-      if (coins > 0) {
-        toast.success(`¡Ganaste +${coins} monedas!`);
-        if (account.userId) {
-          queryClient.setQueryData<AccountCache>(["account", account.userId], (current) =>
-            current
-              ? { ...current, balance: current.balance === -1 ? -1 : (Number(current.balance) || 0) + coins }
-              : current,
-          );
-        }
-      } else {
-        toast.info("Esta vez no hubo monedas. ¡Intenta de nuevo!");
+      if (typeof result.balance === "number") {
+        updateLocalCredits(queryClient, session.user.id, result.balance);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["cupido-balance", session.user.id] }),
+          queryClient.invalidateQueries({ queryKey: ["cupido-profile", session.user.id] }),
+        ]);
       }
-      await refresh();
+      setLastReward(result.reward ?? 0);
+      toast.success(result.message ?? ("Ganaste " + (result.reward ?? 0) + " monedas."));
+      if (game === "ruleta") setSpin((value) => value + 720 + Math.floor(Math.random() * 360));
+      if (game === "raspa") setScratched(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo jugar. Inténtalo de nuevo.");
+      toast.error(readableError(error));
     } finally {
       setBusy(null);
     }
   };
-
-  const trivia = TRIVIA[triviaIndex]!;
-  const answerTrivia = (index: number) => {
-    if (picked !== null || busy) return;
-    setPicked(index);
-    void play("trivia", { correct: index === trivia.answer, qid: triviaIndex });
-  };
-  const nextTrivia = () => {
-    setPicked(null);
-    setTriviaIndex(Math.floor(Math.random() * TRIVIA.length));
-  };
-
-  const spinWheel = () => {
-    if (busy) return;
-    setWheelDeg((value) => value + 720 + Math.floor(Math.random() * 360));
-    void play("ruleta");
-  };
-
-  const transparency = useQuery({
-    queryKey: ["cupido-transparency"],
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await (supabase as unknown as {
-        rpc: (name: string) => Promise<{ data: TransparencyRow[] | null; error: { message: string } | null }>;
-      }).rpc("cupido_transparency_feed");
-      if (error) throw error;
-      return Array.isArray(data) ? data : [];
-    },
-  });
-
-  const offerwallLinks = useQuery({
-    queryKey: ["cupido-offerwall"],
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await offerwallDb
-        .from("site_settings")
-        .select("custom_sections")
-        .eq("id", 1)
-        .maybeSingle();
-      if (error) throw error;
-      return readOfferwallLinks(data?.custom_sections);
-    },
-  });
-
-  const offerwallHistory = useQuery({
-    queryKey: ["cupido-offerwall-history", account.userId],
-    enabled: Boolean(account.userId),
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await offerwallDb
-        .from("cupido_offerwall_completions")
-        .select("*")
-        .eq("user_id", account.userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return Array.isArray(data) ? (data as OfferwallCompletion[]) : [];
-    },
-  });
-
-  const openOfferwall = async (rawUrl: string) => {
-    if (!session || !account.userId) {
-      toast.error("Inicia sesión para abrir las tareas y encuestas.");
-      return;
-    }
-    if (!rawUrl.trim()) {
-      toast.error("El muro de ofertas aún no está configurado.");
-      return;
-    }
-    const encoded = encodeURIComponent(account.userId);
-    let url = rawUrl.replace(/\{(subid|sub_id|user_id|userid)\}/gi, encoded);
-    if (!/\b(subid|sub_id|user_id|userid)=/i.test(url)) {
-      url += `${url.includes("?") ? "&" : "?"}subid=${encoded}`;
-    }
-    try {
-      if (Capacitor.isNativePlatform()) {
-        await Browser.open({ url });
-      } else if (!window.open(url, "_blank", "noopener,noreferrer")) {
-        window.location.assign(url);
-      }
-    } catch {
-      toast.error("No se pudo abrir el muro. Inténtalo de nuevo.");
-    }
-  };
-
-  const offerwallButtons = [
-    { label: "CPALead", url: offerwallLinks.data?.cpaleadUrl ?? "" },
-    { label: "CPX Research", url: offerwallLinks.data?.cpxUrl ?? "" },
-  ];
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
