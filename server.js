@@ -627,6 +627,124 @@ app.all("/api/generate-video", handleHfGeneration("video"));
 for (const [route, functionId] of Object.entries({ ...apiFunctions, ...apiAliases })) {
   app.all(`/api/${route}`, proxyServerFn(functionId));
 }
+
+const OFFERWALL_POSTBACK_SECRET =
+  process.env.OFFERWALL_POSTBACK_SECRET || "CUPIDO_POSTBACK_2026";
+const OFFERWALL_SUPABASE_URL = (
+  process.env.SUPABASE_URL || "https://grlypsxivgxrvahnjoay.supabase.co"
+).replace(/\/+$/, "");
+const OFFERWALL_SUPABASE_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  "sb_publishable_bUgEqmb5EU-m2AScbPTczg_0mSbxA17";
+
+function parseOfferwallParams(req) {
+  const params = {};
+  const query = req.query && typeof req.query === "object" ? req.query : {};
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string") params[key] = value;
+    else if (Array.isArray(value) && typeof value[0] === "string") params[key] = value[0];
+  }
+  const raw = req.body;
+  if (Buffer.isBuffer(raw) && raw.length > 0) {
+    const text = raw.toString("utf8").trim();
+    if (text.startsWith("{")) {
+      try {
+        Object.assign(params, JSON.parse(text));
+      } catch {
+        // ignore malformed JSON body
+      }
+    } else if (text.includes("=")) {
+      try {
+        for (const [key, value] of new URLSearchParams(text)) params[key] = value;
+      } catch {
+        // ignore malformed form body
+      }
+    }
+  } else if (raw && typeof raw === "object" && !Buffer.isBuffer(raw)) {
+    Object.assign(params, raw);
+  }
+  return params;
+}
+
+function offerwallFirst(params, keys) {
+  for (const key of keys) {
+    const value = params[key];
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      return String(value).trim();
+    }
+  }
+  return "";
+}
+
+function offerwallNumber(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+async function creditOfferwallCompletion(payload) {
+  const response = await fetch(
+    `${OFFERWALL_SUPABASE_URL}/rest/v1/rpc/cupido_credit_offerwall_postback`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        apikey: OFFERWALL_SUPABASE_KEY,
+        authorization: `Bearer ${OFFERWALL_SUPABASE_KEY}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`SUPABASE_RPC_${response.status}:${text.slice(0, 400)}`);
+  }
+  return text;
+}
+
+// Offerwall postback (CPALead / CPX Research). Responds "1" on success so the
+// network stops retrying, "0" on any failure so it retries later.
+app.all("/api/offerwall/postback", async (req, res) => {
+  const params = parseOfferwallParams(req);
+  const userId = offerwallFirst(params, ["subid", "sub_id", "user_id", "userid", "aff_sub", "aff_sub4", "s1"]);
+  const transactionId = offerwallFirst(params, ["transaction_id", "trans_id", "transid", "lead_id", "txn_id", "id"]);
+  const payout = offerwallFirst(params, ["payout", "amount_publisher", "amount", "sum"]);
+  const coins = offerwallFirst(params, ["coins", "virtual_currency", "amount_user", "reward", "credits"]);
+  const campaignName = offerwallFirst(params, ["campaign_name", "campaign", "offer_name", "offer"]);
+  const provider = offerwallFirst(params, ["provider"]) || "cpalead";
+  const secret = offerwallFirst(params, ["secret", "key", "token"]);
+
+  if (secret !== OFFERWALL_POSTBACK_SECRET) {
+    res.status(403).type("text/plain").send("0");
+    return;
+  }
+  if (!userId || !transactionId) {
+    res.status(400).type("text/plain").send("0");
+    return;
+  }
+
+  try {
+    await creditOfferwallCompletion({
+      _secret: OFFERWALL_POSTBACK_SECRET,
+      _user_id: userId,
+      _transaction_id: transactionId,
+      _payout: offerwallNumber(payout),
+      _coins: offerwallNumber(coins),
+      _campaign_name: campaignName,
+      _provider: provider,
+    });
+    res.status(200).type("text/plain").send("1");
+  } catch (error) {
+    console.error("[offerwall] postback failed", {
+      userId,
+      transactionId,
+      provider,
+      error: error instanceof Error ? error.message : error,
+    });
+    res.status(502).type("text/plain").send("0");
+  }
+});
+
 app.use("/api", (req, res) => {
   res.status(404).json({ ok: false, error: "Endpoint no encontrado" });
 });

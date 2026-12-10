@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, Gamepad2, Loader2, RotateCw, Scissors, Sparkles, Ticket, Trophy } from "lucide-react";
+import { Browser } from "@capacitor/browser";
+import { Capacitor } from "@capacitor/core";
+import { ClipboardList, Coins, Gamepad2, Loader2, RefreshCw, RotateCw, Scissors, Sparkles, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,37 @@ type AccountCache = { balance: number } & Record<string, unknown>;
 const rpcClient = supabase as unknown as {
   rpc: (name: string, args?: Record<string, unknown>) => Promise<RpcResult>;
 };
+
+const offerwallDb = supabase as unknown as {
+  from: (table: string) => any;
+};
+
+type OfferwallCompletion = {
+  id?: string | number | null;
+  provider?: string | null;
+  campaign_name?: string | null;
+  coins?: number | string | null;
+  payout?: number | string | null;
+  status?: string | null;
+  created_at?: string | null;
+};
+
+type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
+
+function readOfferwallLinks(sections: unknown): OfferwallLinks {
+  const base =
+    sections && typeof sections === "object" && !Array.isArray(sections)
+      ? (sections as Record<string, unknown>).offerwall
+      : undefined;
+  const value =
+    base && typeof base === "object" && !Array.isArray(base)
+      ? (base as Record<string, unknown>)
+      : {};
+  return {
+    cpaleadUrl: typeof value.cpaleadUrl === "string" ? value.cpaleadUrl : "",
+    cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "",
+  };
+}
 
 const TRIVIA = [
   { q: "¿Qué moneda se usa en Estados Unidos?", options: ["Peso", "Dólar", "Euro"], answer: 1 },
@@ -131,6 +164,66 @@ function JuegosPage() {
       return Array.isArray(data) ? data : [];
     },
   });
+
+  const offerwallLinks = useQuery({
+    queryKey: ["cupido-offerwall"],
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await offerwallDb
+        .from("site_settings")
+        .select("custom_sections")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return readOfferwallLinks(data?.custom_sections);
+    },
+  });
+
+  const offerwallHistory = useQuery({
+    queryKey: ["cupido-offerwall-history", account.userId],
+    enabled: Boolean(account.userId),
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await offerwallDb
+        .from("cupido_offerwall_completions")
+        .select("*")
+        .eq("user_id", account.userId)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return Array.isArray(data) ? (data as OfferwallCompletion[]) : [];
+    },
+  });
+
+  const openOfferwall = async (rawUrl: string) => {
+    if (!session || !account.userId) {
+      toast.error("Inicia sesión para abrir las tareas y encuestas.");
+      return;
+    }
+    if (!rawUrl.trim()) {
+      toast.error("El muro de ofertas aún no está configurado.");
+      return;
+    }
+    const encoded = encodeURIComponent(account.userId);
+    let url = rawUrl.replace(/\{(subid|sub_id|user_id|userid)\}/gi, encoded);
+    if (!/\b(subid|sub_id|user_id|userid)=/i.test(url)) {
+      url += `${url.includes("?") ? "&" : "?"}subid=${encoded}`;
+    }
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Browser.open({ url });
+      } else if (!window.open(url, "_blank", "noopener,noreferrer")) {
+        window.location.assign(url);
+      }
+    } catch {
+      toast.error("No se pudo abrir el muro. Inténtalo de nuevo.");
+    }
+  };
+
+  const offerwallButtons = [
+    { label: "CPALead", url: offerwallLinks.data?.cpaleadUrl ?? "" },
+    { label: "CPX Research", url: offerwallLinks.data?.cpxUrl ?? "" },
+  ];
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
@@ -258,6 +351,74 @@ function JuegosPage() {
           </Button>
         </section>
       </div>
+
+      <section className="mt-6 rounded-3xl border border-fuchsia-300/25 bg-fuchsia-500/[0.07] p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="grid size-10 place-items-center rounded-xl bg-fuchsia-500/20 text-fuchsia-200"><ClipboardList className="size-5" /></span>
+            <div>
+              <h2 className="font-display text-xl text-white">Tareas y Encuestas que Pagan</h2>
+              <p className="text-xs text-muted-foreground">Completa encuestas y ofertas para sumar monedas reales.</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => void offerwallHistory.refetch()}
+            disabled={!account.userId || offerwallHistory.isFetching}
+          >
+            {offerwallHistory.isFetching ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Actualizar
+          </Button>
+        </div>
+
+        {offerwallLinks.isError ? (
+          <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El muro de ofertas se está activando. Vuelve en un momento.</p>
+        ) : (
+          <div className="mb-4 grid gap-2 sm:grid-cols-2">
+            {offerwallButtons.map((item) => {
+              const configured = Boolean(item.url);
+              return (
+                <Button
+                  key={item.label}
+                  className="w-full gap-2"
+                  variant={configured ? "default" : "outline"}
+                  disabled={!configured || !session}
+                  onClick={() => void openOfferwall(item.url)}
+                >
+                  <ClipboardList className="size-4" /> {item.label}
+                </Button>
+              );
+            })}
+          </div>
+        )}
+
+        {!session ? (
+          <p className="text-sm text-muted-foreground">
+            <Link to="/auth" search={{ ref: "" }} className="font-semibold text-white underline">Inicia sesión</Link> para abrir las tareas y ver tu historial.
+          </p>
+        ) : offerwallHistory.isLoading ? (
+          <p className="text-sm text-muted-foreground">Cargando tu historial…</p>
+        ) : offerwallHistory.isError ? (
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El historial se activará al aplicar el módulo de ofertas en el servidor.</p>
+        ) : !offerwallHistory.data?.length ? (
+          <p className="text-sm text-muted-foreground">Aún no tienes tareas completadas. ¡Abre un muro y gana tus primeras monedas!</p>
+        ) : (
+          <ul className="divide-y divide-white/5">
+            {offerwallHistory.data.map((row, index) => (
+              <li key={row.id ?? index} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate text-white">{row.campaign_name || row.provider || "Tarea completada"}</span>
+                  <span className="block text-xs text-white/50">
+                    {[row.provider, row.created_at ? new Date(row.created_at).toLocaleString("es") : null].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums text-emerald-300">+{Number(row.coins ?? 0).toLocaleString("es")} monedas</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.04] p-5">
         <div className="mb-3 flex items-center gap-2">

@@ -32,6 +32,7 @@ import { siteSettingsQuery } from "@/lib/account";
 import { BRAND, SLOGAN } from "@/lib/cupido";
 import { registerCupidoReferral } from "@/lib/referral.functions";
 import { captureReferralFromUrl, clearStoredReferral, getStoredReferral } from "@/lib/referral";
+import { playIntroSplashSoundOnce } from "@/lib/splash-sound";
 
 const NATIVE_SERVER_ORIGIN = "https://leudyia.onrender.com";
 const WELCOME_BANNER_SESSION_KEY = "cupido-welcome-banner-shown";
@@ -294,6 +295,11 @@ function GlobalFeedBanner() {
 function IntroSplash() {
   const [visible, setVisible] = useState(true);
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const stop = playIntroSplashSoundOnce();
+    return stop;
+  }, []);
 
   useEffect(() => {
     if (!visible) return;

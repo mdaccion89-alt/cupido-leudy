@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Droplets, Flame, Gem, Loader2, Save, ShieldCheck, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { CupidoAdminPanel } from "@/components/cupido/cupido-admin-panel";
+import { OfferwallAdminCard } from "@/components/cupido/offerwall-admin-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -557,12 +558,13 @@ function AdminDashboard() {
       </section>
 
       <Tabs defaultValue="cupido">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
           <TabsTrigger value="cupido">Cupido</TabsTrigger>
           <TabsTrigger value="identidad">Identidad</TabsTrigger>
           <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
           <TabsTrigger value="monedas">Monedas</TabsTrigger>
           <TabsTrigger value="revisiones">Revisiones</TabsTrigger>
+          <TabsTrigger value="oferta">Oferta</TabsTrigger>
         </TabsList>
 
         <TabsContent value="cupido" className="mt-6">
@@ -1009,6 +1011,10 @@ function AdminDashboard() {
               ))}
             </div>
           </section>
+        </TabsContent>
+
+        <TabsContent value="oferta" className="mt-6">
+          <OfferwallAdminCard />
         </TabsContent>
 
       </Tabs>
