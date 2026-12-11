@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
-import { ClipboardList, Coins, Dices, ExternalLink, Gamepad2, Gift, Loader2, RefreshCw, RotateCw, Scissors, Sparkles, Ticket, Trophy, Zap } from "lucide-react";
+import { ArrowUpRight, BadgeDollarSign, CheckCircle2, ClipboardList, Coins, Dices, ExternalLink, Gamepad2, Gift, Loader2, RefreshCw, RotateCw, Scissors, Sparkles, Ticket, Trophy, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { Button } from "@/components/ui/button";
@@ -14,36 +14,21 @@ import { readableErrorMessage } from "@/lib/cupido";
 import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/juegos")({
-  head: () => ({ meta: [{ title: "Juegos — Cupido Leudy ❤️" }] }),
+  head: () => ({ meta: [{ title: "Juegos — Cupido Leudy 👑" }] }),
   component: JuegosPage,
 });
 
 type RpcResult = { data: number | null; error: { message: string; code?: string } | null };
 type TransparencyRow = { kind?: string | null; amount?: number | string | null; label?: string | null; masked_user?: string | null; created_at?: string | null };
-type AccountCache = { balance: number } & Record<string, unknown>;
-
 const rpcClient = supabase as unknown as {
   rpc: (name: string, args?: Record<string, unknown>) => Promise<RpcResult>;
 };
+const offerwallDb = supabase as unknown as { from: (table: string) => any };
 
-const offerwallDb = supabase as unknown as {
-  from: (table: string) => any;
-};
-
-type OfferwallCompletion = {
-  id?: string | number | null;
-  provider?: string | null;
-  campaign_name?: string | null;
-  coins?: number | string | null;
-  payout?: number | string | null;
-  status?: string | null;
-  created_at?: string | null;
-};
-
+type OfferwallCompletion = { id?: string | number | null; provider?: string | null; campaign_name?: string | null; coins?: number | string | null; payout?: number | string | null; status?: string | null; created_at?: string | null; };
 type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
 
 const DEFAULT_CPALEAD_URL = "https://www.fastrsrvr.com/wall/j5weW47Y";
-
 const WHEEL_SEGMENTS = [5, 10, 15, 20, 30, 50];
 const WHEEL_SEG = 360 / WHEEL_SEGMENTS.length;
 const THEOREMREACH_API_KEY = "3137989fa5f9b7174f4de02a5550";
@@ -52,23 +37,18 @@ const MONETAG_URL = "https://uplcm.com/4/12472303";
 const MONETAG_REWARD = 10;
 const MONETAG_COOLDOWN_MS = 10 * 60 * 1000;
 const CPX_APP_ID = "PENDING_APPROVAL";
+const COINS_PER_USD_CENT = 125; // 125 monedas = $0.01 USD
+const DICE_COOLDOWN_MS = 60_000;
+
+function coinsToUsd(coins: number) {
+  return (coins / COINS_PER_USD_CENT) * 0.01;
+}
 
 function readOfferwallLinks(sections: unknown): OfferwallLinks {
-  const base =
-    sections && typeof sections === "object" && !Array.isArray(sections)
-      ? (sections as Record<string, unknown>).offerwall
-      : undefined;
-  const value =
-    base && typeof base === "object" && !Array.isArray(base)
-      ? (base as Record<string, unknown>)
-      : {};
-  const cpaleadUrl = typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim()
-    ? value.cpaleadUrl.trim()
-    : DEFAULT_CPALEAD_URL;
-  return {
-    cpaleadUrl,
-    cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "",
-  };
+  const base = sections && typeof sections === "object" && !Array.isArray(sections) ? (sections as Record<string, unknown>).offerwall : undefined;
+  const value = base && typeof base === "object" && !Array.isArray(base) ? (base as Record<string, unknown>) : {};
+  const cpaleadUrl = typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim() ? value.cpaleadUrl.trim() : DEFAULT_CPALEAD_URL;
+  return { cpaleadUrl, cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "" };
 }
 
 function withSubId(url: string, userId: string) {
@@ -84,7 +64,7 @@ function updateLocalCredits(queryClient: ReturnType<typeof useQueryClient>, user
 }
 
 function readableError(error: unknown) {
-  return readableErrorMessage(error, "No se pudo completar la acci?n. Intenta de nuevo.");
+  return readableErrorMessage(error, "No se pudo completar la acción. Intenta de nuevo.");
 }
 
 const GAME_REWARDS: Record<string, { coins: number; label: string }> = {
@@ -102,7 +82,6 @@ const TRIVIA = [
   { q: "¿Cuánto es 9 × 8?", options: ["72", "81", "64"], answer: 0 },
   { q: "¿Qué color sale de mezclar azul y amarillo?", options: ["Verde", "Rojo", "Morado"], answer: 0 },
 ];
-
 function JuegosPage() {
   const { session } = useAuth();
   const account = useAccount();
@@ -114,15 +93,16 @@ function JuegosPage() {
   const [wheelDeg, setWheelDeg] = useState(0);
   const [offerwallOpen, setOfferwallOpen] = useState(false);
   const [cpxOpen, setCpxOpen] = useState(false);
+  const [diceFace, setDiceFace] = useState(1);
+  const [diceRolling, setDiceRolling] = useState(false);
+  const [diceRot, setDiceRot] = useState({ x: 0, y: 0 });
+  const [diceCooldownUntil, setDiceCooldownUntil] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const offerwallLinks = useQuery({
     queryKey: ["site-settings", "offerwall-links"],
     queryFn: async () => {
-      const { data, error } = await offerwallDb
-        .from("site_settings")
-        .select("custom_sections")
-        .eq("id", 1)
-        .maybeSingle();
+      const { data, error } = await offerwallDb.from("site_settings").select("custom_sections").eq("id", 1).maybeSingle();
       if (error) throw error;
       return readOfferwallLinks((data as { custom_sections?: unknown } | null)?.custom_sections);
     },
@@ -133,12 +113,7 @@ function JuegosPage() {
     queryKey: ["offerwall-history", account.userId],
     enabled: Boolean(account.userId),
     queryFn: async () => {
-      const { data, error } = await offerwallDb
-        .from("offerwall_completions")
-        .select("id, provider, campaign_name, coins, payout, status, created_at")
-        .eq("user_id", account.userId as string)
-        .order("created_at", { ascending: false })
-        .limit(20);
+      const { data, error } = await offerwallDb.from("offerwall_completions").select("id, provider, campaign_name, coins, payout, status, created_at").eq("user_id", account.userId as string).order("created_at", { ascending: false }).limit(20);
       if (error) throw error;
       return (data ?? []) as OfferwallCompletion[];
     },
@@ -155,33 +130,31 @@ function JuegosPage() {
   });
 
   const cpaLeadUrl = withSubId(offerwallLinks.data?.cpaleadUrl || DEFAULT_CPALEAD_URL, session?.user?.id ?? "");
-  const theoremReachUrl = session?.user?.id
-    ? `${THEOREMREACH_URL}?api_key=${THEOREMREACH_API_KEY}&user_id=${encodeURIComponent(session.user.id)}`
-    : THEOREMREACH_URL;
+  const theoremReachUrl = session?.user?.id ? `${THEOREMREACH_URL}?api_key=${THEOREMREACH_API_KEY}&user_id=${encodeURIComponent(session.user.id)}` : THEOREMREACH_URL;
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const last = Number(window.localStorage.getItem(`dice-last-${session.user.id}`) ?? 0);
+    if (last) setDiceCooldownUntil(last + DICE_COOLDOWN_MS);
+  }, [session?.user?.id]);
 
   const openOfferwall = async (rawUrl: string) => {
-    if (!session?.user?.id) {
-      toast.error("Inicia sesión para abrir las tareas.");
-      return;
-    }
+    if (!session?.user?.id) { toast.error("Inicia sesión para abrir las tareas."); return; }
     const url = withSubId(rawUrl, session.user.id);
     if (!url) return;
     try {
-      if (Capacitor.isNativePlatform()) {
-        await Browser.open({ url });
-      } else {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
-    } catch {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
+      if (Capacitor.isNativePlatform()) await Browser.open({ url });
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch { window.open(url, "_blank", "noopener,noreferrer"); }
   };
 
   const openMonetag = async () => {
-    if (!session?.user?.id) {
-      toast.error("Inicia sesión para abrir las tareas.");
-      return;
-    }
+    if (!session?.user?.id) { toast.error("Inicia sesión para abrir las tareas."); return; }
     try {
       const key = `monetag-last-${session.user.id}`;
       const last = Number(window.localStorage.getItem(key) ?? 0);
@@ -191,28 +164,17 @@ function JuegosPage() {
       } else {
         window.localStorage.setItem(key, String(Date.now()));
         const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: "monetag", _coins: MONETAG_REWARD, _label: "Monetag" });
-        if (!claim.error) {
-          setLastReward({ game: "monetag", coins: MONETAG_REWARD });
-          toast.success(`+${MONETAG_REWARD} monedas por abrir Monetag.`);
-          void refresh();
-        } else {
-          toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
-        }
+        if (!claim.error) { setLastReward({ game: "monetag", coins: MONETAG_REWARD }); toast.success(`+${MONETAG_REWARD} monedas por abrir Monetag.`); void refresh(); }
+        else toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
       }
-    } catch {
-      // Coin credit is best-effort; still open the sponsor.
-    }
+    } catch { /* best-effort credit */ }
     await openOfferwall(MONETAG_URL);
   };
 
-  const balanceLabel = account.loading
-    ? "..."
-    : account.balanceUnavailable
-      ? "—"
-      : account.balance === Infinity
-        ? "∞"
-        : account.balance.toLocaleString("es");
-
+  const balanceNum = typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance : 0;
+  const balanceLabel = account.loading ? "..." : account.balanceUnavailable ? "—" : account.balance === Infinity ? "∞" : balanceNum.toLocaleString("es");
+  const usdLabel = account.balance === Infinity ? "∞" : coinsToUsd(balanceNum).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const withdrawLevel = balanceNum >= 12500 ? "$1.00+" : balanceNum >= 6250 ? "$0.50" : balanceNum >= 2500 ? "$0.20" : balanceNum >= 125 ? "$0.01 (prueba)" : "Sin nivel";
   const trivia = TRIVIA[triviaIndex];
 
   const refresh = async () => {
@@ -229,59 +191,15 @@ function JuegosPage() {
 
   useEffect(() => {
     if (!account.userId) return;
-    const channel = supabase
-      .channel(`offerwall-live-${account.userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "offerwall_completions", filter: `user_id=eq.${account.userId}` }, async () => {
-        await refresh();
-        toast.success("Oferta completada: saldo actualizado.");
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_credits", filter: `user_id=eq.${account.userId}` }, () => {
-        void refresh();
-      })
+    const channel = supabase.channel(`offerwall-live-${account.userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "offerwall_completions", filter: `user_id=eq.${account.userId}` }, async () => { await refresh(); toast.success("Oferta completada: saldo actualizado."); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_credits", filter: `user_id=eq.${account.userId}` }, () => { void refresh(); })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [account.userId]);
 
-  const answerTrivia = async (index: number) => {
-    if (picked !== null || busy) return;
-    setPicked(index);
-    if (index !== trivia.answer) {
-      toast.error("Respuesta incorrecta. Intenta con la siguiente.");
-      return;
-    }
-    await play("trivia", { correct: true });
-  };
-
-  const nextTrivia = () => {
-    setPicked(null);
-    setTriviaIndex((i) => (i + 1) % TRIVIA.length);
-  };
-
-  const spinWheel = async () => {
-    if (busy) return;
-    const reward = await play("ruleta");
-    if (typeof reward === "number" && reward > 0) {
-      const index = WHEEL_SEGMENTS.indexOf(reward);
-      if (index >= 0) {
-        const targetCenter = index * WHEEL_SEG + WHEEL_SEG / 2;
-        const desiredMod = ((-targetCenter % 360) + 360) % 360;
-        setWheelDeg((prev) => {
-          const mod = ((prev % 360) + 360) % 360;
-          let delta = desiredMod - mod;
-          if (delta < 0) delta += 360;
-          return prev + 5 * 360 + delta;
-        });
-        return;
-      }
-    }
-    setWheelDeg((d) => d + 1080 + Math.floor(Math.random() * 360));
-  };
-
   const play = async (game: string, payload: Record<string, unknown> = {}): Promise<number | null> => {
-    if (!session) {
-      toast.error("Inicia sesi?n para jugar y ganar monedas.");
-      return null;
-    }
+    if (!session) { toast.error("Inicia sesión para jugar y ganar monedas."); return null; }
     const rewardConfig = GAME_REWARDS[game] ?? { coins: 10, label: "Juego" };
     setBusy(game);
     try {
@@ -296,18 +214,11 @@ function JuegosPage() {
         if (fallback.error) throw claim.error;
         result = ((fallback.data ?? {}) as any);
       }
-      if (result?.already_played || result?.played) {
-        toast.info(result?.message ?? "Ya jugaste en este periodo. Vuelve m?s tarde.");
-        return null;
-      }
+      if (result?.already_played || result?.played) { toast.info(result?.message ?? "Ya jugaste en este periodo. Vuelve más tarde."); return null; }
       const reward = Number(result?.reward ?? result?.coins ?? rewardConfig.coins ?? 0);
       setLastReward({ game, coins: reward });
-      const nextBalance = typeof result?.balance === "number"
-        ? result.balance
-        : (typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance + reward : null);
-      if (typeof nextBalance === "number") {
-        updateLocalCredits(queryClient, session.user.id, nextBalance);
-      }
+      const nextBalance = typeof result?.balance === "number" ? result.balance : (typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance + reward : null);
+      if (typeof nextBalance === "number") updateLocalCredits(queryClient, session.user.id, nextBalance);
       toast.success(result?.message ?? ("Ganaste " + reward + " monedas."));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["account", session.user.id] }),
@@ -318,27 +229,84 @@ function JuegosPage() {
       ]);
       void account.refresh();
       return reward;
-    } catch (error) {
-      toast.error(readableError(error));
-      return null;
-    } finally {
-      setBusy(null);
-    }
+    } catch (error) { toast.error(readableError(error)); return null; }
+    finally { setBusy(null); }
   };
 
+  const answerTrivia = async (index: number) => {
+    if (picked !== null || busy) return;
+    setPicked(index);
+    if (index !== trivia.answer) { toast.error("Respuesta incorrecta. Intenta con la siguiente."); return; }
+    await play("trivia", { correct: true });
+  };
+  const nextTrivia = () => { setPicked(null); setTriviaIndex((i) => (i + 1) % TRIVIA.length); };
+
+  const spinWheel = async () => {
+    if (busy) return;
+    const reward = await play("ruleta");
+    if (typeof reward === "number" && reward > 0) {
+      const index = WHEEL_SEGMENTS.indexOf(reward);
+      if (index >= 0) {
+        const targetCenter = index * WHEEL_SEG + WHEEL_SEG / 2;
+        const desiredMod = ((-targetCenter % 360) + 360) % 360;
+        setWheelDeg((prev) => { const mod = ((prev % 360) + 360) % 360; let delta = desiredMod - mod; if (delta < 0) delta += 360; return prev + 5 * 360 + delta; });
+        return;
+      }
+    }
+    setWheelDeg((d) => d + 1080 + Math.floor(Math.random() * 360));
+  };
+  const diceFaceRot: Record<number, { x: number; y: number }> = {
+    1: { x: 0, y: 0 }, 2: { x: 0, y: 180 }, 3: { x: 0, y: -90 }, 4: { x: 0, y: 90 }, 5: { x: -90, y: 0 }, 6: { x: 90, y: 0 },
+  };
+
+  const rollDice = async () => {
+    if (busy || diceRolling) return;
+    if (!session) { toast.error("Inicia sesión para jugar y ganar monedas."); return; }
+    const now = Date.now();
+    if (now < diceCooldownUntil) { const s = Math.ceil((diceCooldownUntil - now) / 1000); toast.info(`Espera ${s}s para lanzar de nuevo.`); return; }
+    setDiceRolling(true);
+    const next = 1 + Math.floor(Math.random() * 6);
+    const base = diceFaceRot[next];
+    const extraX = 360 * (2 + Math.floor(Math.random() * 2));
+    const extraY = 360 * (2 + Math.floor(Math.random() * 2));
+    setDiceRot((r) => ({ x: r.x + extraX + ((((base.x - r.x) % 360) + 360) % 360), y: r.y + extraY + ((((base.y - r.y) % 360) + 360) % 360) }));
+    window.setTimeout(async () => {
+      setDiceFace(next);
+      setDiceRolling(false);
+      const rewarded = await play("dado");
+      const stamp = Date.now();
+      setDiceCooldownUntil(stamp + DICE_COOLDOWN_MS);
+      if (session?.user?.id) window.localStorage.setItem(`dice-last-${session.user.id}`, String(stamp));
+      if (rewarded === null) return;
+    }, 1700);
+  };
+
+  const diceCooldownLeft = Math.max(0, Math.ceil((diceCooldownUntil - nowTick) / 1000));
+
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-fuchsia-200/80">Zona de juegos</p>
-          <h1 className="font-display text-3xl text-white">Juega y gana monedas reales</h1>
-          <p className="text-sm text-muted-foreground">Cada partida acredita monedas directo a tu wallet (con límite diario anti-abuso).</p>
-        </div>
-        <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 px-5 py-3 text-right">
-          <p className="flex items-center justify-end gap-1.5 text-xs uppercase tracking-wide text-amber-200/80">
-            <CoinIcon className="size-4" /> Mis monedas
-          </p>
-          <p className="font-display text-2xl text-white">{balanceLabel}</p>
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <header className="mb-6 overflow-hidden rounded-3xl border border-fuchsia-300/20 bg-[radial-gradient(ellipse_at_top,_rgba(217,70,239,0.22),_transparent_55%),linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-[0.24em] text-fuchsia-200/80">Zona de juegos</p>
+            <h1 className="font-display text-3xl text-white sm:text-4xl">Juega y gana monedas reales</h1>
+            <p className="mt-1 max-w-2xl text-sm text-white/65">Completa tareas, gira, raspa y lanza el dado. Cada recompensa se acredita a tu wallet real.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:min-w-[280px]">
+            <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 px-4 py-3">
+              <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-amber-200/80"><CoinIcon className="size-3.5" /> Mis monedas</p>
+              <p className="mt-1 font-display text-2xl text-white">{balanceLabel}</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-300/25 bg-emerald-500/10 px-4 py-3">
+              <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-emerald-200/80"><BadgeDollarSign className="size-3.5" /> Equivalente</p>
+              <p className="mt-1 font-display text-2xl text-white">{usdLabel}</p>
+              <p className="mt-1 text-[10px] text-white/50">125 monedas = $0.01 USD</p>
+            </div>
+            <div className="col-span-2 rounded-2xl border border-white/10 bg-black/20 px-4 py-2.5 text-xs text-white/70">
+              Nivel de retiro actual: <span className="font-semibold text-white">{withdrawLevel}</span>
+              <span className="ml-2 text-white/45">· progreso en tiempo real</span>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -354,7 +322,109 @@ function JuegosPage() {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <section className="mb-6 overflow-hidden rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(18,10,28,0.96),rgba(8,8,14,0.96))] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.35)]">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-fuchsia-500/30 to-amber-400/20 text-fuchsia-100 ring-1 ring-white/10"><ClipboardList className="size-6" /></span>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200/90">Muro de recompensas</p>
+              <h2 className="font-display text-2xl text-white sm:text-3xl">Tareas y encuestas que pagan</h2>
+              <p className="text-sm text-white/60">Elige un proveedor, completa la oferta y recibe monedas reales en tu saldo.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.07] px-4 py-2 text-sm text-emerald-100">
+            <CheckCircle2 className="size-4 text-emerald-300" /> Acreditación automática
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <button type="button" onClick={() => void openOfferwall(cpaLeadUrl)} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-fuchsia-300/20 bg-[linear-gradient(160deg,rgba(168,85,247,0.22),rgba(18,10,24,0.8))] p-4 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-300/40 disabled:opacity-60">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="grid size-12 place-items-center rounded-2xl bg-[#7c3aed] text-lg font-black text-white shadow-lg shadow-fuchsia-900/30">CP</div>
+              <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white/70">Hot</span>
+            </div>
+            <p className="text-base font-bold text-white">CPAlead</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">Apps, misiones y ofertas rápidas con pago directo a tu billetera.</p>
+            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-fuchsia-100">
+              <span className="flex items-center gap-1"><Coins className="size-3.5" /> +100 a +5,000</span>
+              <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
+            </div>
+          </button>
+
+          <button type="button" onClick={() => void openOfferwall(theoremReachUrl)} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-emerald-300/20 bg-[linear-gradient(160deg,rgba(16,185,129,0.18),rgba(10,20,18,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-emerald-300/40 disabled:opacity-60">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="grid size-12 place-items-center rounded-2xl bg-emerald-500 text-lg font-black text-emerald-950 shadow-lg shadow-emerald-900/30">TR</div>
+              <span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-200">Encuestas</span>
+            </div>
+            <p className="text-base font-bold text-white">TheoremReach</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">Encuestas de marcas reales. Responde y gana por cada estudio.</p>
+            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-emerald-100">
+              <span className="flex items-center gap-1"><Coins className="size-3.5" /> Pago por encuesta</span>
+              <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
+            </div>
+          </button>
+
+          <button type="button" onClick={() => setCpxOpen(true)} className="group relative overflow-hidden rounded-2xl border border-sky-300/20 bg-[linear-gradient(160deg,rgba(14,165,233,0.18),rgba(8,16,24,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-sky-300/40">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="grid size-12 place-items-center rounded-2xl bg-sky-500 text-lg font-black text-sky-950 shadow-lg shadow-sky-900/30">CX</div>
+              <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-200">Premium</span>
+            </div>
+            <p className="text-base font-bold text-white">CPX Research</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">Encuestas premium de alta calidad. Se activa al aprobar la app.</p>
+            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-sky-100">
+              <span className="flex items-center gap-1"><Coins className="size-3.5" /> Premium</span>
+              <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Ver <ArrowUpRight className="size-3.5" /></span>
+            </div>
+          </button>
+
+          <button type="button" onClick={() => void openMonetag()} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(245,158,11,0.22),rgba(24,16,6,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-300/45 disabled:opacity-60">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-lg font-black text-amber-950 shadow-lg shadow-amber-900/30">M</div>
+              <span className="rounded-full bg-amber-300/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-100">+10 monedas</span>
+            </div>
+            <p className="text-base font-bold text-white">Monetag</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">Abre el patrocinador y recibe bono instantáneo por visita válida.</p>
+            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-amber-100">
+              <span className="flex items-center gap-1"><Zap className="size-3.5" /> Bono +10</span>
+              <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
+            </div>
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <p className="mr-auto text-xs text-white/60">¿Ya completaste una tarea? El saldo se acredita automático.</p>
+          <Button size="sm" className="gap-2" variant="secondary" onClick={() => void refresh()} disabled={!account.userId || account.loading}>
+            {account.loading ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} Comprobar pago
+          </Button>
+          <Button size="sm" className="gap-2" variant="outline" onClick={() => void offerwallHistory.refetch()} disabled={!account.userId || offerwallHistory.isFetching}>
+            {offerwallHistory.isFetching ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Historial
+          </Button>
+        </div>
+      </section>
+      <Dialog open={offerwallOpen} onOpenChange={setOfferwallOpen}>
+        <DialogContent className="max-w-5xl border-white/10 bg-[#0b0712] p-2 sm:p-3">
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <div>
+              <p className="text-sm font-semibold text-white">Muro de Ofertas Dark Arcade</p>
+              <p className="text-xs text-white/50">Completa la oferta y vuelve: tu saldo se actualiza en tiempo real.</p>
+            </div>
+            <Button size="sm" variant="outline" className="gap-2" onClick={() => window.open(cpaLeadUrl, "_blank", "noopener,noreferrer")} disabled={!session}><ExternalLink className="size-4" /> Abrir aparte</Button>
+          </div>
+          {cpaLeadUrl ? <iframe title="Dark Arcade Offerwall" src={cpaLeadUrl} className="h-[72vh] w-full rounded-xl border border-white/10 bg-white" /> : <p className="p-4 text-sm text-white/60">Inicia sesión para cargar tu muro personalizado.</p>}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cpxOpen} onOpenChange={setCpxOpen}>
+        <DialogContent className="max-w-md border-white/10 bg-[#0b0712]">
+          <div className="space-y-2 p-1">
+            <p className="text-sm font-semibold text-white">CPX Research — en revisión</p>
+            <p className="text-sm text-white/60">La aplicación todavía no está aprobada (app_id pendiente). Cuando CPX valide el alta, este muro de encuestas se activará automáticamente.</p>
+            <p className="text-xs text-white/40">ID de aplicación: {CPX_APP_ID}</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <div className="mb-3 flex items-center gap-2">
             <span className="grid size-10 place-items-center rounded-xl bg-sky-500/20 text-sky-200"><Trophy className="size-5" /></span>
@@ -369,30 +439,16 @@ function JuegosPage() {
               const isPicked = picked === index;
               const isCorrect = index === trivia.answer;
               const reveal = picked !== null;
-              const tone = reveal && isCorrect
-                ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-                : isPicked
-                  ? "border-rose-400/50 bg-rose-500/15 text-rose-100"
-                  : "border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]";
+              const tone = reveal && isCorrect ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100" : isPicked ? "border-rose-400/50 bg-rose-500/15 text-rose-100" : "border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]";
               return (
-                <button
-                  key={option}
-                  type="button"
-                  disabled={picked !== null || busy !== null}
-                  onClick={() => answerTrivia(index)}
-                  className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition disabled:opacity-80 ${tone}`}
-                >
+                <button key={option} type="button" disabled={picked !== null || busy !== null} onClick={() => void answerTrivia(index)} className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm transition disabled:opacity-80 ${tone}`}>
                   {option}
                   {reveal && isCorrect && <span className="text-xs font-bold">✓</span>}
                 </button>
               );
             })}
           </div>
-          {picked !== null && (
-            <Button variant="outline" className="mt-3 w-full" onClick={nextTrivia} disabled={busy !== null}>
-              Siguiente pregunta
-            </Button>
-          )}
+          {picked !== null && <Button variant="outline" className="mt-3 w-full" onClick={nextTrivia} disabled={busy !== null}>Siguiente pregunta</Button>}
         </section>
 
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
@@ -406,19 +462,10 @@ function JuegosPage() {
           <div className="my-4 flex justify-center">
             <div className="relative size-56">
               <div className="absolute left-1/2 top-0 z-20 size-0 -translate-x-1/2 -translate-y-1.5 border-x-[10px] border-t-[18px] border-x-transparent border-t-amber-200 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]" />
-              <div
-                className="relative size-full overflow-hidden rounded-full border-4 border-amber-300/50 shadow-[0_0_40px_rgba(245,158,11,0.35)] transition-transform duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
-                style={{
-                  transform: `rotate(${wheelDeg}deg)`,
-                  background:
-                    "conic-gradient(from 0deg, #f43f5e 0deg 60deg, #f59e0b 60deg 120deg, #22c55e 120deg 180deg, #0ea5e9 180deg 240deg, #a855f7 240deg 300deg, #ec4899 300deg 360deg)",
-                }}
-              >
+              <div className="relative size-full overflow-hidden rounded-full border-4 border-amber-300/50 shadow-[0_0_40px_rgba(245,158,11,0.35)] transition-transform duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ transform: `rotate(${wheelDeg}deg)`, background: "conic-gradient(from 0deg, #f43f5e 0deg 60deg, #f59e0b 60deg 120deg, #22c55e 120deg 180deg, #0ea5e9 180deg 240deg, #a855f7 240deg 300deg, #ec4899 300deg 360deg)" }}>
                 {WHEEL_SEGMENTS.map((value, i) => (
                   <div key={value} className="absolute inset-0" style={{ transform: `rotate(${i * WHEEL_SEG + WHEEL_SEG / 2}deg)` }}>
-                    <span className="absolute left-1/2 top-2.5 -translate-x-1/2 text-sm font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
-                      {value}
-                    </span>
+                    <span className="absolute left-1/2 top-2.5 -translate-x-1/2 text-sm font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">{value}</span>
                   </div>
                 ))}
               </div>
@@ -427,30 +474,12 @@ function JuegosPage() {
               </div>
             </div>
           </div>
-          <Button className="w-full gap-2" onClick={spinWheel} disabled={busy !== null || !session}>
+          <Button className="w-full gap-2" onClick={() => void spinWheel()} disabled={busy !== null || !session}>
             {busy === "ruleta" ? <Loader2 className="size-4 animate-spin" /> : <RotateCw className="size-4" />} Girar ruleta
           </Button>
         </section>
 
-        <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="grid size-10 place-items-center rounded-xl bg-fuchsia-500/20 text-fuchsia-200"><Scissors className="size-5" /></span>
-            <div>
-              <h2 className="font-display text-lg text-white">Raspa y gana</h2>
-              <p className="text-xs text-muted-foreground">Raspa la tarjeta y descubre tu premio.</p>
-            </div>
-          </div>
-          <div className="my-4 grid grid-cols-3 gap-2">
-            {[0, 1, 2].map((cell) => (
-              <div key={cell} className="grid aspect-square place-items-center rounded-xl border border-white/10 bg-gradient-to-br from-zinc-800 to-zinc-900 text-2xl">
-                <Ticket className="size-6 text-white/40" />
-              </div>
-            ))}
-          </div>
-          <Button className="w-full gap-2" variant="secondary" onClick={() => void play("raspa")} disabled={busy !== null || !session}>
-            {busy === "raspa" ? <Loader2 className="size-4 animate-spin" /> : <Gamepad2 className="size-4" />} Raspar tarjeta
-          </Button>
-        </section>
+        <ScratchCard busy={busy !== null} disabled={!session} onReveal={() => play("raspa")} />
 
         <section className="rounded-3xl border border-violet-300/25 bg-violet-500/[0.08] p-5">
           <div className="mb-3 flex items-center gap-2">
@@ -471,120 +500,50 @@ function JuegosPage() {
             <span className="grid size-10 place-items-center rounded-xl bg-cyan-400/20 text-cyan-200"><Dices className="size-5" /></span>
             <div>
               <h2 className="font-display text-lg text-white">Dado de la Suerte</h2>
-              <p className="text-xs text-muted-foreground">Lanza el dado y gana según tu número.</p>
+              <p className="text-xs text-muted-foreground">Giro real 3D y recompensa al caer.</p>
             </div>
           </div>
-          <div className="my-4 grid place-items-center rounded-2xl border border-white/10 bg-black/20 py-8 text-5xl">🎲</div>
-          <Button className="w-full gap-2" onClick={() => void play("dado")} disabled={busy !== null || !session}>
-            {busy === "dado" ? <Loader2 className="size-4 animate-spin" /> : <Dices className="size-4" />} Lanzar dado
+          <div className="my-4 grid place-items-center rounded-2xl border border-white/10 bg-black/20 py-6">
+            <div className="h-28 w-28 [perspective:500px]">
+              <div className="relative h-full w-full transition-transform duration-[1600ms] ease-[cubic-bezier(0.16,1,0.3,1)] [transform-style:preserve-3d]" style={{ transform: `rotateX(${diceRot.x}deg) rotateY(${diceRot.y}deg)` }}>
+                <DiceFace value={1} className="[transform:translateZ(56px)]" />
+                <DiceFace value={2} className="[transform:rotateY(180deg)_translateZ(56px)]" />
+                <DiceFace value={3} className="[transform:rotateY(90deg)_translateZ(56px)]" />
+                <DiceFace value={4} className="[transform:rotateY(-90deg)_translateZ(56px)]" />
+                <DiceFace value={5} className="[transform:rotateX(90deg)_translateZ(56px)]" />
+                <DiceFace value={6} className="[transform:rotateX(-90deg)_translateZ(56px)]" />
+              </div>
+            </div>
+            <p className="mt-3 text-xs text-white/55">{diceRolling ? "Girando..." : `Último número: ${diceFace}`}</p>
+          </div>
+          <Button className="w-full gap-2" onClick={() => void rollDice()} disabled={busy !== null || diceRolling || !session || diceCooldownLeft > 0}>
+            {busy === "dado" || diceRolling ? <Loader2 className="size-4 animate-spin" /> : <Dices className="size-4" />}
+            {diceCooldownLeft > 0 ? `Espera ${diceCooldownLeft}s` : "Lanzar dado"}
           </Button>
         </section>
       </div>
-
-      <section className="mt-6 overflow-hidden rounded-3xl border border-fuchsia-300/25 bg-gradient-to-br from-fuchsia-600/20 via-[#12061a] to-amber-500/10 p-5 shadow-[0_0_40px_rgba(217,70,239,0.12)]">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid size-12 place-items-center rounded-2xl bg-fuchsia-500/25 text-fuchsia-100 ring-1 ring-fuchsia-300/30"><ClipboardList className="size-6" /></span>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-200/90">Muro de recompensas</p>
-              <h2 className="font-display text-2xl text-white">Tareas y Encuestas que Pagan</h2>
-              <p className="text-sm text-white/70">Completa ofertas, gana monedas y retira tu saldo real.</p>
-            </div>
-          </div>
-          <div className="rounded-2xl border border-amber-300/25 bg-black/20 px-4 py-2 text-right">
-            <p className="text-[10px] uppercase tracking-wide text-amber-100/70">Potencial de monedas</p>
-            <p className="font-display text-xl text-amber-200">+100 a +5,000</p>
+      <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl text-white">Historial de tareas</h2>
+            <p className="text-xs text-muted-foreground">Tus ofertas completadas y monedas acreditadas.</p>
           </div>
         </div>
-
-        <div className="mb-3 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-fuchsia-300/30 bg-[linear-gradient(135deg,rgba(88,28,135,0.45),rgba(0,0,0,0.25))] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-white"><Sparkles className="size-4 text-fuchsia-200" /> Dark Arcade (CPAlead)</p>
-            <p className="mt-1 text-xs text-white/60">Encuestas, apps y misiones con pago directo a tu billetera.</p>
-            <Button className="mt-3 w-full gap-2" onClick={() => void openOfferwall(cpaLeadUrl)} disabled={!session}>
-              <ExternalLink className="size-4" /> Abrir muro
-            </Button>
-          </div>
-
-          <div className="rounded-2xl border border-emerald-300/25 bg-emerald-500/[0.08] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-white"><Zap className="size-4 text-emerald-200" /> TheoremReach</p>
-            <p className="mt-1 text-xs text-white/60">Encuestas de marcas que pagan por cada respuesta.</p>
-            <Button className="mt-3 w-full gap-2" variant="secondary" disabled={!session} onClick={() => void openOfferwall(theoremReachUrl)}>
-              <ExternalLink className="size-4" /> Abrir encuestas
-            </Button>
-          </div>
-
-          <div className="rounded-2xl border border-amber-300/25 bg-amber-500/[0.08] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-white"><Coins className="size-4 text-amber-200" /> Monetag</p>
-            <p className="mt-1 text-xs text-white/60">Abre el patrocinador y gana +{MONETAG_REWARD} monedas (cada 10 min).</p>
-            <Button className="mt-3 w-full gap-2" variant="secondary" disabled={!session} onClick={() => void openMonetag()}>
-              <ExternalLink className="size-4" /> Abrir y ganar
-            </Button>
-          </div>
-
-          <div className="rounded-2xl border border-sky-300/25 bg-sky-500/[0.08] p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-white"><ClipboardList className="size-4 text-sky-200" /> CPX Research</p>
-            <p className="mt-1 text-xs text-white/60">Encuestas premium. Disponible al aprobar la aplicación.</p>
-            <Button className="mt-3 w-full gap-2" variant="secondary" onClick={() => setCpxOpen(true)}>
-              <ClipboardList className="size-4" /> Ver estado
-            </Button>
-          </div>
-        </div>
-
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-3">
-          <p className="mr-auto text-xs text-white/60">¿Ya completaste una tarea? El saldo se acredita automático.</p>
-          <Button size="sm" className="gap-2" variant="secondary" onClick={() => void refresh()} disabled={!account.userId || account.loading}>
-            {account.loading ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} Comprobar pago
-          </Button>
-          <Button size="sm" className="gap-2" variant="outline" onClick={() => void offerwallHistory.refetch()} disabled={!account.userId || offerwallHistory.isFetching}>
-            {offerwallHistory.isFetching ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Historial
-          </Button>
-        </div>
-
-        <Dialog open={offerwallOpen} onOpenChange={setOfferwallOpen}>
-          <DialogContent className="max-w-5xl border-white/10 bg-[#0b0712] p-2 sm:p-3">
-            <div className="flex items-center justify-between gap-2 px-2 pb-2">
-              <div>
-                <p className="text-sm font-semibold text-white">Muro de Ofertas Dark Arcade</p>
-                <p className="text-xs text-white/50">Completa la oferta y vuelve: tu saldo se actualiza en tiempo real.</p>
-              </div>
-              <Button size="sm" variant="outline" className="gap-2" onClick={() => window.open(cpaLeadUrl, "_blank", "noopener,noreferrer")} disabled={!session}><ExternalLink className="size-4" /> Abrir aparte</Button>
-            </div>
-            {cpaLeadUrl ? <iframe title="Dark Arcade Offerwall" src={cpaLeadUrl} className="h-[72vh] w-full rounded-xl border border-white/10 bg-white" /> : <p className="p-4 text-sm text-white/60">Inicia sesi?n para cargar tu muro personalizado.</p>}
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={cpxOpen} onOpenChange={setCpxOpen}>
-          <DialogContent className="max-w-md border-white/10 bg-[#0b0712]">
-            <div className="space-y-2 p-1">
-              <p className="text-sm font-semibold text-white">CPX Research — en revisión</p>
-              <p className="text-sm text-white/60">
-                La aplicación todavía no está aprobada (app_id pendiente). Cuando CPX valide el alta, este muro de encuestas se activará automáticamente.
-              </p>
-              <p className="text-xs text-white/40">ID de aplicación: {CPX_APP_ID}</p>
-            </div>
-          </DialogContent>
-        </Dialog>
-
         {!session ? (
-          <p className="text-sm text-muted-foreground">
-            <Link to="/auth" search={{ ref: "" }} className="font-semibold text-white underline">Inicia sesi?n</Link> para abrir las tareas y ver tu historial.
-          </p>
+          <p className="text-sm text-muted-foreground"><Link to="/auth" search={{ ref: "" }} className="font-semibold text-white underline">Inicia sesión</Link> para ver tu historial.</p>
         ) : offerwallHistory.isLoading ? (
           <p className="text-sm text-muted-foreground">Cargando tu historial...</p>
         ) : offerwallHistory.isError ? (
-          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El historial se activar? al aplicar el m?dulo de ofertas en el servidor.</p>
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El historial se activará al aplicar el módulo de ofertas en el servidor.</p>
         ) : !offerwallHistory.data?.length ? (
-          <p className="text-sm text-muted-foreground">A?n no tienes tareas completadas. ?Abre el muro y gana tus primeras monedas!</p>
+          <p className="text-sm text-muted-foreground">Aún no tienes tareas completadas. ¡Abre un muro y gana tus primeras monedas!</p>
         ) : (
           <ul className="divide-y divide-white/5">
             {offerwallHistory.data.map((row, index) => (
-              <li key={row.id ?? index} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <li key={row.id ?? index} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0">
                   <span className="block truncate text-white">{row.campaign_name || row.provider || "Tarea completada"}</span>
-                  <span className="block text-xs text-white/50">
-                    {[row.provider, row.created_at ? new Date(row.created_at).toLocaleString("es") : null].filter(Boolean).join(" ? ")}
-                  </span>
+                  <span className="block text-xs text-white/50">{[row.provider, row.created_at ? new Date(row.created_at).toLocaleString("es") : null].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums text-emerald-300">+{Number(row.coins ?? 0).toLocaleString("es")} monedas</span>
               </li>
@@ -592,6 +551,7 @@ function JuegosPage() {
           </ul>
         )}
       </section>
+
       <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.04] p-5">
         <div className="mb-3 flex items-center gap-2">
           <Sparkles className="size-5 text-emerald-300" />
@@ -601,9 +561,7 @@ function JuegosPage() {
         {transparency.isLoading ? (
           <p className="text-sm text-muted-foreground">Cargando movimientos…</p>
         ) : transparency.isError ? (
-          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">
-            El panel de transparencia se activará al aplicar el módulo en el servidor.
-          </p>
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El panel de transparencia se activará al aplicar el módulo en el servidor.</p>
         ) : !transparency.data?.length ? (
           <p className="text-sm text-muted-foreground">Aún no hay movimientos para mostrar.</p>
         ) : (
@@ -623,5 +581,140 @@ function JuegosPage() {
         )}
       </section>
     </main>
+  );
+}
+
+function DiceFace({ value, className }: { value: number; className: string }) {
+  const dots: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const on = new Set(dots[value] ?? []);
+  return (
+    <div className={`absolute inset-0 grid grid-cols-3 grid-rows-3 gap-2 rounded-2xl border border-cyan-200/30 bg-[linear-gradient(145deg,#f8fafc,#cbd5e1)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] ${className}`} style={{ backfaceVisibility: "hidden" }}>
+      {Array.from({ length: 9 }).map((_, i) => (
+        <span key={i} className={`m-auto size-3.5 rounded-full ${on.has(i) ? "bg-slate-900 shadow-[inset_0_1px_2px_rgba(255,255,255,0.35)]" : "bg-transparent"}`} />
+      ))}
+    </div>
+  );
+}
+
+function ScratchCard({ busy, disabled, onReveal }: { busy: boolean; disabled: boolean; onReveal: () => Promise<number | null> }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const revealedRef = useRef(false);
+  const [percent, setPercent] = useState(0);
+  const [won, setWon] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const paintCover = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#d4d4d8");
+    g.addColorStop(0.5, "#a1a1aa");
+    g.addColorStop(1, "#71717a");
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.12})`;
+      ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
+    ctx.fillStyle = "rgba(24,24,27,0.75)";
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("RASPA AQUÍ", w / 2, h / 2 - 4);
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Descubre tu premio", w / 2, h / 2 + 18);
+    setPercent(0);
+    setWon(null);
+    revealedRef.current = false;
+    setReady(true);
+  };
+
+  useEffect(() => { paintCover(); }, []);
+
+  const scratchAt = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || revealedRef.current) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  const measure = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || revealedRef.current) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let transparent = 0;
+    for (let i = 3; i < data.length; i += 40) { if (data[i] < 80) transparent++; }
+    const p = Math.min(100, Math.round((transparent / (data.length / 40)) * 100));
+    setPercent(p);
+    if (p >= 55 && !revealedRef.current) {
+      revealedRef.current = true;
+      const ctx2 = canvas.getContext("2d");
+      if (ctx2) { ctx2.clearRect(0, 0, canvas.width, canvas.height); }
+      const reward = await onReveal();
+      if (typeof reward === "number") setWon(reward);
+      else revealedRef.current = false; // allow retry if claim failed
+    }
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (disabled || busy || revealedRef.current) return;
+    drawingRef.current = true;
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    scratchAt(e.clientX, e.clientY);
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    scratchAt(e.clientX, e.clientY);
+  };
+  const onPointerUp = () => { if (!drawingRef.current) return; drawingRef.current = false; void measure(); };
+
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="grid size-10 place-items-center rounded-xl bg-fuchsia-500/20 text-fuchsia-200"><Scissors className="size-5" /></span>
+        <div>
+          <h2 className="font-display text-lg text-white">Raspa y gana</h2>
+          <p className="text-xs text-muted-foreground">Raspa con el dedo o mouse. Se acredita al revelar &gt;55%.</p>
+        </div>
+      </div>
+      <div className="relative my-4 overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_top,#f59e0b33,transparent_55%),linear-gradient(180deg,#1a1020,#0a080d)]">
+        <div className="grid h-44 place-items-center px-6 text-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200/80">Tu premio</p>
+            <p className="mt-2 font-display text-4xl text-white">{won ? `+${won}` : "???"}</p>
+            <p className="mt-1 text-sm text-white/60">{won ? "monedas acreditadas" : "monedas sorpresa"}</p>
+          </div>
+        </div>
+        <canvas
+          ref={canvasRef}
+          width={480}
+          height={220}
+          className={`absolute inset-0 h-full w-full touch-none ${revealedRef.current ? "pointer-events-none opacity-0" : "cursor-crosshair"}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerLeave={onPointerUp}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3 text-xs text-white/55">
+        <span>{revealedRef.current ? "Premio revelado" : ready ? `Raspado: ${percent}%` : "Listo para raspar"}</span>
+        <Button size="sm" variant="outline" onClick={paintCover} disabled={busy || (!revealedRef.current && percent > 0 && percent < 55)}>Nueva tarjeta</Button>
+      </div>
+      {disabled && <p className="mt-2 text-xs text-fuchsia-200/70">Inicia sesión para raspar y ganar.</p>}
+    </section>
   );
 }

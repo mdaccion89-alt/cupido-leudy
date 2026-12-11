@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Coins, Gift, Loader2, LockKeyhole, Sparkles } from "lucide-react";
@@ -19,13 +19,15 @@ export function DailyReward() {
   const [claiming, setClaiming] = useState(false);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
   const lastClaim = account.lastDailyClaim ? Date.parse(account.lastDailyClaim) : 0;
-  const waitingMs = Math.max(0, lastClaim + DAY_MS - now);
-  const locked = waitingMs > 0 || claiming;
+  const nextClaimAt = lastClaim > 0 ? lastClaim + DAY_MS : 0;
+  const waitingMs = Math.max(0, nextClaimAt - now);
+  const serverLocked = lastClaim > 0 && waitingMs > 0;
+  const locked = serverLocked || claiming || account.loading;
   const nextDay = nextDailyDay(account.dailyStreak, lastClaim, now);
   const claimLabel = nextDay === 1 ? "Reclamar día 1" : `Reclamar día ${nextDay}`;
 
@@ -35,20 +37,31 @@ export function DailyReward() {
       toast.error("Inicia sesión para reclamar tu premio diario.");
       return;
     }
+    if (claiming) return;
+    // strict 24h client guard (server is source of truth too)
+    const last = account.lastDailyClaim ? Date.parse(account.lastDailyClaim) : 0;
+    if (last && Date.now() < last + DAY_MS) {
+      setNow(Date.now());
+      toast.info("Aún no pasan 24 horas. Espera la cuenta regresiva.");
+      return;
+    }
     setClaiming(true);
     try {
       const result = await claimDaily();
-      toast.success(`Día ${result.day}: +${result.awarded} monedas brillantes ✨`);
+      toast.success(`Día ${result.day}: +${result.awarded} monedas brillantes 🎁`);
       await queryClient.invalidateQueries({ queryKey: ["account", userId] });
+      await queryClient.invalidateQueries({ queryKey: ["cupido-balance", userId] });
+      await queryClient.invalidateQueries({ queryKey: ["cupido-profile", userId] });
       await account.refresh();
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", userId] });
       setNow(Date.now());
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo reclamar el premio.";
-      if (message.includes("DAILY_REWARD_ALREADY_CLAIMED") || message.includes("Ya reclamaste")) {
+      if (message.includes("DAILY_REWARD_ALREADY_CLAIMED") || message.toLowerCase().includes("ya reclamaste") || message.includes("24")) {
         await account.refresh().catch(() => undefined);
+        await queryClient.invalidateQueries({ queryKey: ["account", userId] });
         setNow(Date.now());
-        toast.info("Ya reclamaste tu premio. Vuelve en 24 horas ❤️");
+        toast.info("Premio diario bloqueado: debes esperar 24 horas exactas.");
       } else {
         toast.error(message);
       }
@@ -59,9 +72,12 @@ export function DailyReward() {
 
   return (
     <section className="rounded-2xl border border-amber-300/25 bg-amber-400/[0.06] p-4">
-      <div className="flex items-center gap-2">
-        <Gift className="size-4 text-amber-200" />
-        <p className="text-sm font-medium text-white">Premio diario · 5 días</p>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Gift className="size-4 text-amber-200" />
+          <p className="text-sm font-medium text-white">Premio diario · 5 días</p>
+        </div>
+        <span className="rounded-full border border-amber-300/20 bg-black/20 px-2 py-0.5 text-[10px] font-semibold text-amber-100/80">24h estrictas</span>
       </div>
       <div className="mt-3 grid grid-cols-5 gap-1.5 sm:gap-2">
         {DAILY_REWARDS.map((amount, index) => {
@@ -89,9 +105,10 @@ export function DailyReward() {
       </div>
       <div className="mt-3 grid gap-2">
         <Button className="w-full gap-2" disabled={locked} onClick={() => void claim()}>
-          {claiming ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-          {claiming ? "Reclamando…" : locked ? `Vuelve en ${formatCountdown(waitingMs)}` : claimLabel}
+          {claiming ? <Loader2 className="size-4 animate-spin" /> : serverLocked ? <LockKeyhole className="size-4" /> : <Sparkles className="size-4" />}
+          {claiming ? "Reclamando..." : serverLocked ? `Vuelve en ${formatCountdown(waitingMs)}` : account.loading ? "Cargando..." : claimLabel}
         </Button>
+        <p className="text-center text-[11px] text-white/45">Cuenta regresiva real de 24h. El servidor valida cada reclamo.</p>
         <Button asChild variant="outline" className="w-full gap-2 border-amber-200/25">
           <Link to="/chat" search={{}}>
             Gana monedas gratis en Mensajes
