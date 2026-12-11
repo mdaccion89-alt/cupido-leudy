@@ -630,6 +630,8 @@ for (const [route, functionId] of Object.entries({ ...apiFunctions, ...apiAliase
 
 const OFFERWALL_POSTBACK_SECRET =
   process.env.OFFERWALL_POSTBACK_SECRET || "CUPIDO_POSTBACK_2026";
+const THEOREMREACH_API_KEY =
+  process.env.THEOREMREACH_API_KEY || "3137989fa5f9b7174f4de02a5550";
 const OFFERWALL_SUPABASE_URL = (
   process.env.SUPABASE_URL || "https://grlypsxivgxrvahnjoay.supabase.co"
 ).replace(/\/+$/, "");
@@ -702,8 +704,8 @@ async function creditOfferwallCompletion(payload) {
   return text;
 }
 
-// Offerwall postback (CPALead / CPX Research). Responds "1" on success so the
-// network stops retrying, "0" on any failure so it retries later.
+// Offerwall postback (CPALead / CPX Research / TheoremReach). Responds "1" on
+// success so the network stops retrying, "0" on any failure so it retries later.
 app.all("/api/offerwall/postback", async (req, res) => {
   const params = parseOfferwallParams(req);
   const userId = offerwallFirst(params, ["subid", "sub_id", "user_id", "userid", "aff_sub", "aff_sub4", "s1"]);
@@ -711,33 +713,51 @@ app.all("/api/offerwall/postback", async (req, res) => {
   const payout = offerwallFirst(params, ["payout", "amount_publisher", "amount", "sum"]);
   const coins = offerwallFirst(params, ["coins", "virtual_currency", "amount_user", "reward", "credits"]);
   const campaignName = offerwallFirst(params, ["campaign_name", "campaign", "offer_name", "offer"]);
-  const provider = offerwallFirst(params, ["provider"]) || "cpalead";
   const secret = offerwallFirst(params, ["secret", "key", "token"]);
+  const apiKey = offerwallFirst(params, ["api_key", "apikey"]);
 
-  if (secret !== OFFERWALL_POSTBACK_SECRET) {
+  // TheoremReach authenticates with its api_key and usually omits a transaction
+  // id, so build a stable one from the user + offer to keep retries idempotent.
+  const isTheoremReach = Boolean(apiKey) && apiKey === THEOREMREACH_API_KEY;
+  const provider = offerwallFirst(params, ["provider"]) || (isTheoremReach ? "theoremreach" : "cpalead");
+
+  if (!isTheoremReach && secret !== OFFERWALL_POSTBACK_SECRET) {
     res.status(403).type("text/plain").send("0");
     return;
   }
-  if (!userId || !transactionId) {
+  if (!userId) {
     res.status(400).type("text/plain").send("0");
     return;
   }
+  const offerId = offerwallFirst(params, ["offer_id", "offerid", "campaign_id"]);
+  // TODO(remote): confirm cupido_credit_offerwall_postback dedupes on
+  // (_provider, _transaction_id); this derived id keeps TheoremReach retries safe.
+  const resolvedTransactionId =
+    transactionId || (isTheoremReach ? `${userId}:${offerId || "offer"}` : "");
+  if (!resolvedTransactionId) {
+    res.status(400).type("text/plain").send("0");
+    return;
+  }
+  // TheoremReach reports points/amount instead of explicit coins.
+  const coinsValue = isTheoremReach
+    ? offerwallNumber(coins || offerwallFirst(params, ["points", "amount", "reward"]))
+    : offerwallNumber(coins);
 
   try {
     await creditOfferwallCompletion({
       _secret: OFFERWALL_POSTBACK_SECRET,
       _user_id: userId,
-      _transaction_id: transactionId,
+      _transaction_id: resolvedTransactionId,
       _payout: offerwallNumber(payout),
-      _coins: offerwallNumber(coins),
-      _campaign_name: campaignName,
+      _coins: coinsValue,
+      _campaign_name: campaignName || offerId,
       _provider: provider,
     });
     res.status(200).type("text/plain").send("1");
   } catch (error) {
     console.error("[offerwall] postback failed", {
       userId,
-      transactionId,
+      transactionId: resolvedTransactionId,
       provider,
       error: error instanceof Error ? error.message : error,
     });

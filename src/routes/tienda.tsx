@@ -426,6 +426,12 @@ function StorePage() {
     );
   }
 
+  const withdrawCoins = Math.max(0, Math.round((wallet.data ?? 0) * 12500));
+  const minWithdrawCoins = Math.max(1, Math.round(minimumWithdrawal * 12500));
+  const withdrawProgress = Math.min(100, (withdrawCoins / minWithdrawCoins) * 100);
+  const coinsRemaining = Math.max(0, minWithdrawCoins - withdrawCoins);
+  const goalReached = withdrawCoins >= minWithdrawCoins;
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -698,23 +704,23 @@ function StorePage() {
             <PayPalLogo className="h-7 w-[94px]" />
             <h2 className="font-display text-xl text-white">Retirar saldo</h2>
           </div>
-          <div className="mb-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-emerald-200/70">Saldo retirable</p>
+          <div className="mb-4 rounded-2xl border border-[#FFD700]/30 bg-[linear-gradient(135deg,rgba(255,215,0,0.12),rgba(0,0,0,0.2))] px-4 py-3 shadow-[0_0_28px_rgba(255,215,0,0.18)]">
+            <p className="text-xs uppercase tracking-wide text-amber-200/80">Saldo retirable</p>
             <p className="mt-2 font-display text-4xl text-white">
               US${(wallet.data ?? 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
-            <p className="mt-1 text-xs text-emerald-100/70">
-              {Math.max(0, Math.round((wallet.data ?? 0) * 12500)).toLocaleString("es")} / 125 monedas para el mínimo
+            <p className="mt-1 text-xs text-amber-100/80">
+              {withdrawCoins.toLocaleString("es")} / {minWithdrawCoins.toLocaleString("es")} monedas para el mínimo
             </p>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/30 ring-1 ring-emerald-300/20">
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/40 ring-1 ring-[#FFD700]/30">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300 transition-[width] duration-500 ease-out"
-                style={{ width: `${Math.min(100, ((wallet.data ?? 0) / Math.max(minimumWithdrawal, 0.01)) * 100)}%` }}
+                className="h-full rounded-full bg-[linear-gradient(90deg,#b8860b_0%,#FFD700_55%,#fff3b0_100%)] shadow-[0_0_12px_rgba(255,215,0,0.85)] transition-[width] duration-500 ease-out"
+                style={{ width: `${withdrawProgress}%` }}
               />
             </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-100/60">
-              <span>Progreso de retiro (juegos, likes azules y CPAlead)</span>
-              <span>Mínimo: US${minimumWithdrawal.toFixed(2)} (125 monedas)</span>
+            <div className="mt-1 flex items-center justify-between text-[11px] text-amber-100/70">
+              <span>{goalReached ? "✓ Meta de retiro alcanzada" : `Faltan ${coinsRemaining.toLocaleString("es")} monedas`}</span>
+              <span>{Math.round(withdrawProgress)}% · Mín. US${minimumWithdrawal.toFixed(2)}</span>
             </div>
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Las monedas y los bonos sirven para regalar. Solo el saldo real en dólares se puede retirar.</p>

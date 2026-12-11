@@ -4,7 +4,6 @@ import { Globe2, Hash, Play, Plus, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { MediaCard } from "@/components/cupido/media-card";
 import { MediaComposer } from "@/components/cupido/media-composer";
-import { EmojiOverlayPicker, GlowingEmojiOverlay, serializeEmojiOverlay } from "@/components/cupido/glowing-emoji-picker";
 import { MentionInput } from "@/components/cupido/mention-input";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,7 +73,6 @@ export function WallFeed({
   const [hideLikes, setHideLikes] = useState(false);
   const [hideComments, setHideComments] = useState(false);
   const [mediaFilter, setMediaFilter] = useState<MediaFilterId>("normal");
-  const [emojiOverlay, setEmojiOverlay] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ file: File; filter: MediaFilterId } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [trimStart, setTrimStart] = useState(0);
@@ -277,13 +275,12 @@ export function WallFeed({
       requireSession();
       return;
     }
-    if (!caption.trim() && !emojiOverlay.length) return;
+    if (!caption.trim()) return;
     setUploading(true);
     try {
-      await createPost({ userId: viewerId, caption, title, kind: "text", filterName: mediaFilter, emojiOverlay: serializeEmojiOverlay(emojiOverlay), hideLikes, hideComments });
+      await createPost({ userId: viewerId, caption, title, kind: "text", filterName: mediaFilter, emojiOverlay: "[]", hideLikes, hideComments });
       setCaption("");
       setTitle("");
-      setEmojiOverlay([]);
       setHideLikes(false);
       setHideComments(false);
       toast.success("Publicación compartida en el muro ❤️");
@@ -355,11 +352,10 @@ export function WallFeed({
       const { data: publicData } = supabase.storage.from(uploadedBucket).getPublicUrl(path);
       const url = publicData?.publicUrl ?? "";
       if (!url) throw new Error("No se pudo obtener la URL pública del archivo.");
-      await createPost({ userId: viewerId, caption, title, url, isVideo, filterName: filter, emojiOverlay: serializeEmojiOverlay(emojiOverlay), hideLikes, hideComments, startTime: isVideo ? trimStart : null, endTime: isVideo ? trimEnd : null });
+      await createPost({ userId: viewerId, caption, title, url, isVideo, filterName: filter, emojiOverlay: "[]", hideLikes, hideComments, startTime: isVideo ? trimStart : null, endTime: isVideo ? trimEnd : null });
       setCaption("");
       setTitle("");
       setDraft(null);
-      setEmojiOverlay([]);
       setHideLikes(false);
       setHideComments(false);
       toast.success(isVideo ? "Video publicado en tu muro ❤️" : "Foto publicada en tu muro ❤️");
@@ -411,7 +407,6 @@ export function WallFeed({
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Título opcional" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" />
             <MentionInput value={caption} onChange={setCaption} placeholder={videoOnly ? "Describe tu video…" : "Escribe una publicación o describe tu foto o video… Usa @ para mencionar y # para etiquetar."} className="min-h-20 w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm" />
-            {!draft && <EmojiOverlayPicker value={emojiOverlay} onChange={setEmojiOverlay} disabled={uploading} />}
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-300">
               <label className="flex items-center gap-2"><input type="checkbox" checked={hideLikes} onChange={(event) => setHideLikes(event.target.checked)} />Ocultar recuento de Me gusta</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={hideComments} onChange={(event) => setHideComments(event.target.checked)} />Ocultar / desactivar comentarios</label>
@@ -434,16 +429,15 @@ export function WallFeed({
             <Upload className="h-4 w-4" />
             {videoOnly ? "Elegir video" : "Elegir foto o video"}
           </Button>
-          <Button onClick={() => void handleTextPost()} disabled={uploading || !viewerId || (!caption.trim() && !emojiOverlay.length)} variant="secondary">
+          <Button onClick={() => void handleTextPost()} disabled={uploading || !viewerId || !caption.trim()} variant="secondary">
             {uploading ? "Publicando…" : "Publicar"}
           </Button>
         </div>
       )}
 
-      {!hideUpload && !draft && (caption.trim() || emojiOverlay.length > 0) && (
+      {!hideUpload && !draft && caption.trim() && (
         <div className="relative min-h-36 overflow-hidden rounded-2xl bg-gradient-to-br from-pink-700 via-fuchsia-800 to-slate-950 p-5 text-white" style={{ filter: mediaFilterCss(mediaFilter) }}>
-          <p className="relative z-[1] whitespace-pre-wrap break-words">{title.trim() && <span className="mb-2 block text-lg font-semibold">{title}</span>}{caption || "Tu publicación con emojis"}</p>
-          <GlowingEmojiOverlay emojis={emojiOverlay} />
+          <p className="relative z-[1] whitespace-pre-wrap break-words">{title.trim() && <span className="mb-2 block text-lg font-semibold">{title}</span>}{caption}</p>
         </div>
       )}
 
@@ -512,6 +506,7 @@ export function WallFeed({
             <Button type="button" onClick={() => void handleUpload(draft.file, draft.filter)} disabled={uploading} className="gap-2">
               <Upload className="size-4" /> {uploading ? "Publicando…" : "Publicar"}
             </Button>
+          </div>
           </div>
         </div>
       )}
