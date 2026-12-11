@@ -161,7 +161,7 @@ function JuegosPage() {
 
   const openOfferwall = async (rawUrl: string) => {
     if (!session?.user?.id) {
-      toast.error("Inicia sesi?n para abrir las tareas.");
+      toast.error("Inicia sesión para abrir las tareas.");
       return;
     }
     const url = withSubId(rawUrl, session.user.id);
@@ -173,7 +173,7 @@ function JuegosPage() {
         window.open(url, "_blank", "noopener,noreferrer");
       }
     } catch {
-      toast.error("No se pudo abrir el muro. Intenta de nuevo.");
+      window.open(url, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -190,12 +190,13 @@ function JuegosPage() {
         toast.info(`Monetag disponible de nuevo en ~${mins} min.`);
       } else {
         window.localStorage.setItem(key, String(Date.now()));
-        // TODO(remote): swap for a dedicated Monetag credit RPC when provisioned.
         const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: "monetag", _coins: MONETAG_REWARD, _label: "Monetag" });
         if (!claim.error) {
           setLastReward({ game: "monetag", coins: MONETAG_REWARD });
           toast.success(`+${MONETAG_REWARD} monedas por abrir Monetag.`);
           void refresh();
+        } else {
+          toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
         }
       }
     } catch {
@@ -500,7 +501,7 @@ function JuegosPage() {
           <div className="rounded-2xl border border-fuchsia-300/30 bg-[linear-gradient(135deg,rgba(88,28,135,0.45),rgba(0,0,0,0.25))] p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-white"><Sparkles className="size-4 text-fuchsia-200" /> Dark Arcade (CPAlead)</p>
             <p className="mt-1 text-xs text-white/60">Encuestas, apps y misiones con pago directo a tu billetera.</p>
-            <Button className="mt-3 w-full gap-2" onClick={() => session ? setOfferwallOpen(true) : toast.error("Inicia sesión para abrir las tareas.")}>
+            <Button className="mt-3 w-full gap-2" onClick={() => void openOfferwall(cpaLeadUrl)} disabled={!session}>
               <ExternalLink className="size-4" /> Abrir muro
             </Button>
           </div>

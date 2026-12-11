@@ -23,7 +23,7 @@ import { PayPalCheckoutScreen } from "@/components/cupido/paypal-checkout-screen
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useAccount, useSiteSettings } from "@/lib/account";
-import { CREDIT_PACKAGES, GRAN_LIGA_PACKAGE_ID, WELCOME_WITHDRAWAL_COINS, WELCOME_WITHDRAWAL_USD } from "@/lib/credits";
+import { CREDIT_PACKAGES, WELCOME_WITHDRAWAL_COINS, WELCOME_WITHDRAWAL_USD } from "@/lib/credits";
 import { loadPaypalClientId } from "@/lib/paypal-public";
 import {
   COUNTRIES,
@@ -442,7 +442,7 @@ function StorePage() {
         </div>
         <div className="rounded-2xl border border-amber-300/30 bg-amber-500/10 px-5 py-3 text-right">
           <p className="flex items-center justify-end gap-1.5 text-xs uppercase tracking-wide text-amber-200/80">
-            <CoinIcon className="size-4" /> Mis Monedas
+            <CoinIcon className="size-4" /> Mis monedas
           </p>
           <p className="font-display text-2xl text-white">
             {account.loading ? "..." : account.balanceUnavailable ? "—" : account.balance === Infinity ? "∞" : account.balance.toLocaleString("es")}
@@ -582,49 +582,7 @@ function StorePage() {
         </section>
       )}
 
-      {!account.isReviewMode && <section className="mb-8">
-        <div className="mb-3 flex items-center gap-2">
-          <CreditCard className="h-5 w-5 text-pink-300" />
-          <h2 className="font-display text-xl text-white">Paquetes de monedas brillantes</h2>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
-          {CREDIT_PACKAGES.map((pack) => {
-            const config = paypalConfig.data;
-            const officialCheckout = Boolean(config?.configured && config.clientId);
-            return (
-              <article
-                key={pack.id}
-                className={`relative flex min-w-0 flex-col rounded-2xl border p-2.5 sm:rounded-3xl sm:p-4 ${
-                  "featured" in pack && pack.featured ? "border-pink-400/60 bg-pink-500/10" : "border-white/10 bg-white/[0.04]"
-                }`}
-              >
-                <div className="mb-2 flex min-h-8 flex-wrap items-start gap-1">
-                  {"discountLabel" in pack && pack.discountLabel && <Badge className="px-1.5 py-0.5 text-[9px] leading-none">{pack.discountLabel}</Badge>}
-                  {"promoLabel" in pack && pack.promoLabel && <Badge variant="secondary" className="px-1.5 py-0.5 text-[8px] leading-none">{pack.promoLabel}</Badge>}
-                </div>
-                <p className="min-w-0 break-words text-[9px] leading-tight text-muted-foreground sm:text-xs">{pack.label}</p>
-                <p className="mt-1 min-w-0 break-words font-display text-base leading-tight text-white sm:text-xl">{pack.credits.toLocaleString("es")}</p>
-                <p className="min-w-0 break-words text-[9px] leading-tight text-muted-foreground sm:text-xs">monedas brillantes</p>
-                {"originalPrice" in pack && pack.originalPrice && <p className="mt-2 text-[10px] text-muted-foreground line-through sm:text-xs">US${pack.originalPrice}</p>}
-                <p className="min-w-0 break-words text-xs font-semibold leading-tight text-white sm:text-xl">US${pack.price}</p>
-                <Button type="button" className="mt-3 h-auto min-h-9 w-full max-w-full whitespace-normal px-2 py-2 text-center text-[10px] leading-tight sm:text-sm" disabled={paypalConfig.isLoading || !officialCheckout} onClick={() => {
-                  setCheckoutForGift(false);
-                  setSelectedCheckoutPackageId(pack.id);
-                }}>
-                  {paypalConfig.isLoading ? <Loader2 className="size-3.5 animate-spin" /> : <CreditCard className="size-3.5 shrink-0" />}
-                  Comprar
-                </Button>
-                {pack.id === GRAN_LIGA_PACKAGE_ID && !officialCheckout && !paypalConfig.isLoading && <p className="mt-2 text-[9px] leading-tight text-amber-100/80">Activa PayPal Business en /admin.</p>}
-              </article>
-            );
-          })}
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          {paypalConfig.data?.configured && paypalConfig.data.clientId
-            ? `Checkout Business real de ${paypalConfig.data.businessName}: paga con saldo PayPal o tarjeta. Las monedas se acreditan automáticamente.`
-            : "El Admin Supremo debe guardar las credenciales de PayPal Business Live en /admin para habilitar pagos verificados y acreditación automática."}
-        </p>
-      </section>}
+      {/* Paquetes en USD ocultos por solicitud del producto. */}
 
       {!account.isReviewMode && <PayPalCheckoutScreen open={Boolean(selectedCheckoutPackageId)} onBack={closeCheckoutSheet}>
           <section className="space-y-4 pb-4">
