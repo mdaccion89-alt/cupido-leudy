@@ -292,8 +292,13 @@ function GlobalFeedBanner() {
   return null;
 }
 
+const INTRO_SPLASH_SESSION_KEY = "cupido-intro-splash-shown-v1";
+
 function IntroSplash() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.sessionStorage.getItem(INTRO_SPLASH_SESSION_KEY) !== "true";
+  });
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -303,6 +308,7 @@ function IntroSplash() {
 
   useEffect(() => {
     if (!visible) return;
+    window.sessionStorage.setItem(INTRO_SPLASH_SESSION_KEY, "true");
     const duration = 4500;
     const start = performance.now();
     let frame = 0;

@@ -101,18 +101,18 @@ function TrustPanel() {
         Información clara para una experiencia segura, misma edad mínima y cumplimiento de las políticas de la tienda.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <a href="/legal?doc=privacy" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
+        <Link to="/legal" search={{ doc: "privacy" }} className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
           <FileText className="size-4 shrink-0" /> Privacidad y datos
-        </a>
-        <a href="/legal?doc=ads" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
+        </Link>
+        <Link to="/legal" search={{ doc: "ads" }} className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
           <ShieldCheck className="size-4 shrink-0" /> Anuncios y monedas
-        </a>
-        <a href="/legal?doc=permissions" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
+        </Link>
+        <Link to="/legal" search={{ doc: "permissions" }} className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-mint/30 hover:text-mint">
           <Smartphone className="size-4 shrink-0" /> Permisos de la app
-        </a>
-        <a href="/eliminar-cuenta" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-rose-300/30 hover:text-rose-200">
+        </Link>
+        <Link to="/eliminar-cuenta" className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white/80 hover:border-rose-300/30 hover:text-rose-200">
           <Trash2 className="size-4 shrink-0" /> Eliminar cuenta y datos
-        </a>
+        </Link>
       </div>
     </section>
   );

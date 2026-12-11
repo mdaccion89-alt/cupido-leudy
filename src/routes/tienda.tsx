@@ -700,10 +700,22 @@ function StorePage() {
           </div>
           <div className="mb-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3">
             <p className="text-xs uppercase tracking-wide text-emerald-200/70">Saldo retirable</p>
-            <p className="font-display text-2xl text-white">
+            <p className="mt-2 font-display text-4xl text-white">
               US${(wallet.data ?? 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
-            <p className="text-xs text-emerald-100/60">Mínimo de retiro: US${minimumWithdrawal}</p>
+            <p className="mt-1 text-xs text-emerald-100/70">
+              {Math.max(0, Math.round((wallet.data ?? 0) * 12500)).toLocaleString("es")} / 125 monedas para el mínimo
+            </p>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/30 ring-1 ring-emerald-300/20">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300 transition-[width] duration-500 ease-out"
+                style={{ width: `${Math.min(100, ((wallet.data ?? 0) / Math.max(minimumWithdrawal, 0.01)) * 100)}%` }}
+              />
+            </div>
+            <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-100/60">
+              <span>Progreso de retiro (juegos, likes azules y CPAlead)</span>
+              <span>Mínimo: US${minimumWithdrawal.toFixed(2)} (125 monedas)</span>
+            </div>
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Las monedas y los bonos sirven para regalar. Solo el saldo real en dólares se puede retirar.</p>
           <p className="mb-4 rounded-xl border border-amber-300/20 bg-amber-400/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100" aria-live="polite">

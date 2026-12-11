@@ -9,6 +9,7 @@ import { CoinIcon } from "@/components/cupido/coin-icon";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
+import { readableErrorMessage } from "@/lib/cupido";
 import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/juegos")({
@@ -66,6 +67,14 @@ function withSubId(url: string, userId: string) {
   if (trimmed.includes("{subid}")) return trimmed.replaceAll("{subid}", encodeURIComponent(userId));
   const sep = trimmed.includes("?") ? "&" : "?";
   return `${trimmed}${sep}subid=${encodeURIComponent(userId)}`;
+}
+
+function updateLocalCredits(queryClient: ReturnType<typeof useQueryClient>, userId: string, balance: number) {
+  queryClient.setQueryData(["account", userId], (current: any) => (current ? { ...current, balance } : current));
+}
+
+function readableError(error: unknown) {
+  return readableErrorMessage(error, "No se pudo completar la acci?n. Intenta de nuevo.");
 }
 
 const TRIVIA = [
@@ -146,13 +155,38 @@ function JuegosPage() {
         ? "∞"
         : account.balance.toLocaleString("es");
 
+  const trivia = TRIVIA[triviaIndex];
+
   const refresh = async () => {
     if (account.userId) {
       void queryClient.invalidateQueries({ queryKey: ["account", account.userId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", account.userId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-transparency"] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-balance", account.userId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-profile", account.userId] });
     }
     await account.refresh();
+  };
+
+  const answerTrivia = async (index: number) => {
+    if (picked !== null || busy) return;
+    setPicked(index);
+    if (index !== trivia.answer) {
+      toast.error("Respuesta incorrecta. Intenta con la siguiente.");
+      return;
+    }
+    await play("trivia", { correct: true });
+  };
+
+  const nextTrivia = () => {
+    setPicked(null);
+    setTriviaIndex((i) => (i + 1) % TRIVIA.length);
+  };
+
+  const spinWheel = async () => {
+    if (busy) return;
+    setWheelDeg((d) => d + 1080 + Math.floor(Math.random() * 360));
+    await play("ruleta");
   };
 
   const play = async (game: string, payload: Record<string, unknown> = {}) => {
@@ -170,17 +204,19 @@ function JuegosPage() {
         toast.info(result.message ?? "Ya jugaste en este periodo. Vuelve más tarde.");
         return;
       }
+      const reward = Number(result.reward ?? 0);
+      setLastReward({ game, coins: reward });
       if (typeof result.balance === "number") {
         updateLocalCredits(queryClient, session.user.id, result.balance);
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["cupido-balance", session.user.id] }),
-          queryClient.invalidateQueries({ queryKey: ["cupido-profile", session.user.id] }),
-        ]);
       }
-      setLastReward(result.reward ?? 0);
-      toast.success(result.message ?? ("Ganaste " + (result.reward ?? 0) + " monedas."));
-      if (game === "ruleta") setSpin((value) => value + 720 + Math.floor(Math.random() * 360));
-      if (game === "raspa") setScratched(true);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["account", session.user.id] }),
+        queryClient.invalidateQueries({ queryKey: ["cupido-balance", session.user.id] }),
+        queryClient.invalidateQueries({ queryKey: ["cupido-wallet", session.user.id] }),
+        queryClient.invalidateQueries({ queryKey: ["cupido-profile", session.user.id] }),
+      ]);
+      void account.refresh();
+      toast.success(result.message ?? ("Ganaste " + reward + " monedas."));
     } catch (error) {
       toast.error(readableError(error));
     } finally {
