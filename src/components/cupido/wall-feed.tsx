@@ -310,7 +310,7 @@ export function WallFeed({
       return;
     }
     if (videoOnly && !isVideo) {
-      toast.error("En Historia solo se publican videos cortos.");
+      toast.error("Solo se publican videos cortos en este formato.");
       return;
     }
     if (!isVideo && !isImage) {
@@ -384,7 +384,7 @@ export function WallFeed({
   const showTabs = showScopeTabs && !videoOnly && !onlyUserId && !savedOnly;
 
   return (
-    <div className="space-y-5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="space-y-5 break-words pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0">
       {!hideUpload && galleryOnly && (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-zinc-300">Agrega una foto a tu galería</p>

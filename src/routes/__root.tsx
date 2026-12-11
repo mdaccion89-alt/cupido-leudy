@@ -132,13 +132,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: `${BRAND} â€” ${SLOGAN}` },
       {
         name: "description",
-        content: `${SLOGAN}. Chatea, haz llamadas en vivo y verifica tu perfil con la insignia azul de ${BRAND}.`,
+        content: `${SLOGAN}. Chat, videos y perfil verificado en ${BRAND}.`,
       },
       { name: "author", content: BRAND },
       { property: "og:title", content: `${BRAND} â€” ${SLOGAN}` },
       {
         property: "og:description",
-        content: `${SLOGAN}. Chat, llamadas en vivo y Lives con seguridad verificada.`,
+        content: `${SLOGAN}. Chat, videos y verificaci?n segura en una sola app.`,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

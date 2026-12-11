@@ -690,7 +690,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         </div>
         <div className="pointer-events-none mt-2 flex justify-center">
           <div className="pointer-events-auto flex gap-1 rounded-full border border-white/10 bg-black/45 p-1 backdrop-blur">
-            <button type="button" onClick={() => void navigate({ to: "/directo", search: { liveId: undefined } })} className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10">Live</button>
+            
             <button
               type="button"
               onClick={() => { setFollowingOnly(true); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}

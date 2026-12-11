@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Flag, Gift, Grid3X3, Heart, Loader2, MessageCircle, Plus, Save, Share2, ShieldCheck, Upload, UserPlus, Crown } from "lucide-react";
@@ -155,6 +155,7 @@ function CreatorClubPanel({ creatorId, creatorName, viewerId, own }: { creatorId
 function ProfilePage() {
   const { session, loading: authLoading, onlineUserIds } = useAuth();
   const account = useAccount();
+  const navigate = useNavigate();
   const { userId: searchId } = Route.useSearch();
   const viewerId = safeText(session?.user.id) || null;
   const searchProfileId = safeText(searchId);
@@ -665,23 +666,13 @@ function ProfilePage() {
               </div>
             </DialogContent>
           </Dialog>
-          <p className="mt-5 max-w-2xl text-sm text-foreground/80">
-            {bio || "Todavía no escribió su biografía."}
+          <p className="mt-5 max-w-2xl break-words text-sm text-foreground/80">
+            {bio || "Todav?a no escribi? su biograf?a."}
           </p>
-          {Boolean(creator?.survey_completed ?? privateProfile?.survey_completed) ? <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-pink-500/15 px-3 py-1 text-pink-200">
-              Busca {LOOKING_FOR.find((item) => item.value === lookingFor)?.label ?? lookingFor}
-            </span>
-            <span className="rounded-full bg-white/10 px-3 py-1">{drinks ? "Toma" : "No toma"}</span>
-            <span className="rounded-full bg-white/10 px-3 py-1">{hasKids ? "Con hijos" : "Sin hijos"}</span>
-            {safeText(creator?.zodiac, safeText(privateProfile?.zodiac)) && (
-              <span className="rounded-full bg-white/10 px-3 py-1">Signo: {safeText(creator?.zodiac, safeText(privateProfile?.zodiac))}</span>
-            )}
-            <span className="rounded-full bg-white/10 px-3 py-1">{Boolean(creator?.smokes ?? privateProfile?.smokes) ? "Fuma" : "No fuma"}</span>
-          </div> : <p className="mt-3 text-xs text-muted-foreground">La encuesta de perfil es opcional y está pendiente.</p>}
-          {Boolean(creator?.survey_completed ?? privateProfile?.survey_completed) && safeText(creator?.hobbies, safeText(privateProfile?.hobbies)) && (
-            <p className="mt-3 text-sm text-muted-foreground">Pasatiempos: {safeText(creator?.hobbies, safeText(privateProfile?.hobbies))}</p>
-          )}
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-200">Creador Gamer</span>
+            <span className="rounded-full bg-sky-500/15 px-3 py-1 text-sky-200">{verified || isAdmin ? "Insignia Azul verificada" : "Miembro activo"}</span>
+          </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
             {own ? (
@@ -716,7 +707,7 @@ function ProfilePage() {
                 <Button variant="outline" onClick={() => void reportUser(profileId!, "Perfil reportado desde su página").then(() => toast.success("Reporte enviado al equipo de moderación.")).catch((error: unknown) => toast.error(errorMessage(error, "No se pudo enviar el reporte.")))}>
                   <Flag /> Reportar
                 </Button>
-                <Button variant="destructive" onClick={() => void blockUser(profileId!).then(() => { toast.success("Usuario bloqueado. Sus publicaciones se ocultarán."); window.location.assign("/muro"); }).catch((error: unknown) => toast.error(errorMessage(error, "No se pudo bloquear al usuario.")))}>
+                <Button variant="destructive" onClick={() => void blockUser(profileId!).then(() => { toast.success("Usuario bloqueado. Sus publicaciones se ocultarán."); void navigate({ to: "/muro" }); }).catch((error: unknown) => toast.error(errorMessage(error, "No se pudo bloquear al usuario.")))}>
                   <Ban /> Bloquear
                 </Button>
               </>
@@ -727,17 +718,39 @@ function ProfilePage() {
             )}
           </div>
 
-          <CreatorClubPanel creatorId={profileId} creatorName={displayLabel} viewerId={viewerId} own={own} />
+          <section className="mt-5 w-full max-w-full rounded-2xl border border-emerald-300/25 bg-gradient-to-r from-emerald-500/10 to-transparent p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-200/80">Perfil Gamer</p>
+                <h2 className="mt-1 font-semibold text-white">Bio del creador</h2>
+                <p className="mt-1 break-words text-sm text-white/75">{bio || "Comparte tu bio gamer para que te conozcan."}</p>
+                <p className="mt-2 text-xs text-emerald-100/80">Nivel/insignia: {verified || isAdmin ? "Verificado (Insignia Azul)" : "Miembro activo"}</p>
+              </div>
+              <Button asChild variant="outline" className="border-emerald-300/30 bg-emerald-500/10 text-emerald-50"><Link to="/tienda"><Gift className="size-4" /> Monedas / Billetera</Link></Button>
+            </div>
+            <div className="mt-4">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-emerald-100/80">
+                <span>Progreso de retiro (desde US$0.01)</span>
+                <span>{Math.max(0, Math.round((((account as any).walletBalance ?? (account as any).balance) ?? 0) * 12500)).toLocaleString("es")} / 125 monedas</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-black/30 ring-1 ring-emerald-300/20">
+                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300" style={{ width: `${Math.min(100, ((((account as any).walletBalance ?? (account as any).balance) ?? 0) / 0.01) * 100)}%` }} />
+              </div>
+            </div>
+          </section>
 
           {own && !isAdmin && (
             <div className="mt-4">
               {verified ? (
                 <p className="rounded-xl border border-sky-300/25 bg-sky-500/10 p-4 text-sm font-medium text-sky-100">Cuenta verificada con Insignia Azul</p>
-              ) : creator?.verification_status === "pending" ? (
-                <p className="rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-100">Solicitud de insignia: En aprobación.</p>
               ) : (
                 <>
-                  {!verificationEligible && <p className="mb-3 rounded-xl border border-white/10 p-4 text-sm text-muted-foreground">Completa al menos 6 de estos 7 datos: foto, nombre completo, fecha de nacimiento (18+), país, teléfono, biografía y encuesta. La biografía puede quedar vacía.</p>}
+                  <div className="mb-3 rounded-xl border border-sky-300/20 bg-sky-500/10 p-4 text-sm text-sky-50">
+                    <p className="font-semibold">Insignia Azul (nuevas reglas)</p>
+                    <p className="mt-1 text-xs break-words text-sky-100/90">Se obtiene al verificar tu correo + enviar/recibir 5 Likes Azules, o al comprar Cofre Pro / B?veda Suprema, o por asignaci?n manual del Admin Supremo.</p>
+                  </div>
+                  {creator?.verification_status === "pending" && <p className="mb-3 rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-100">Solicitud de insignia: En aprobaci?n.</p>}
+                  {!verificationEligible && <p className="mb-3 rounded-xl border border-white/10 p-4 text-sm text-muted-foreground break-words">Completa al menos 6 de estos 7 datos: foto, nombre completo, fecha de nacimiento (18+), pa?s, tel?fono, biograf?a y encuesta.</p>}
                   <Button type="button" onClick={() => setVerificationOpen(true)} disabled={!verificationEligible}>
                     Solicitar insignia verificada
                   </Button>
