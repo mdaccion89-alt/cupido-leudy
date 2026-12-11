@@ -40,6 +40,8 @@ type OfferwallCompletion = {
 
 type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
 
+const DEFAULT_CPALEAD_URL = "https://www.fastrsrvr.com/wall/j5weW47Y";
+
 function readOfferwallLinks(sections: unknown): OfferwallLinks {
   const base =
     sections && typeof sections === "object" && !Array.isArray(sections)
@@ -49,10 +51,21 @@ function readOfferwallLinks(sections: unknown): OfferwallLinks {
     base && typeof base === "object" && !Array.isArray(base)
       ? (base as Record<string, unknown>)
       : {};
+  const cpaleadUrl = typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim()
+    ? value.cpaleadUrl.trim()
+    : DEFAULT_CPALEAD_URL;
   return {
-    cpaleadUrl: typeof value.cpaleadUrl === "string" ? value.cpaleadUrl : "",
+    cpaleadUrl,
     cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "",
   };
+}
+
+function withSubId(url: string, userId: string) {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("{subid}")) return trimmed.replaceAll("{subid}", encodeURIComponent(userId));
+  const sep = trimmed.includes("?") ? "&" : "?";
+  return `${trimmed}${sep}subid=${encodeURIComponent(userId)}`;
 }
 
 const TRIVIA = [
@@ -72,6 +85,58 @@ function JuegosPage() {
   const [triviaIndex, setTriviaIndex] = useState(() => Math.floor(Math.random() * TRIVIA.length));
   const [picked, setPicked] = useState<number | null>(null);
   const [wheelDeg, setWheelDeg] = useState(0);
+
+  const offerwallLinks = useQuery({
+    queryKey: ["site-settings", "offerwall-links"],
+    queryFn: async () => {
+      const { data, error } = await offerwallDb
+        .from("site_settings")
+        .select("custom_sections")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return readOfferwallLinks((data as { custom_sections?: unknown } | null)?.custom_sections);
+    },
+    staleTime: 60_000,
+  });
+
+  const offerwallHistory = useQuery({
+    queryKey: ["offerwall-history", account.userId],
+    enabled: Boolean(account.userId),
+    queryFn: async () => {
+      const { data, error } = await offerwallDb
+        .from("offerwall_completions")
+        .select("id, provider, campaign_name, coins, payout, status, created_at")
+        .eq("user_id", account.userId as string)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return (data ?? []) as OfferwallCompletion[];
+    },
+  });
+
+  const openOfferwall = async (rawUrl: string) => {
+    if (!session?.user?.id) {
+      toast.error("Inicia sesi\u00f3n para abrir las tareas.");
+      return;
+    }
+    const url = withSubId(rawUrl, session.user.id);
+    if (!url) return;
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Browser.open({ url });
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      window.location.href = url;
+    }
+  };
+
+  const offerwallButtons = [
+    { label: "Abrir CPAlead", url: offerwallLinks.data?.cpaleadUrl || DEFAULT_CPALEAD_URL },
+    ...(offerwallLinks.data?.cpxUrl ? [{ label: "Abrir CPX Research", url: offerwallLinks.data.cpxUrl }] : []),
+  ];
 
   const balanceLabel = account.loading
     ? "..."
@@ -262,6 +327,7 @@ function JuegosPage() {
             {busy === "dado" ? <Loader2 className="size-4 animate-spin" /> : <Dices className="size-4" />} Lanzar dado
           </Button>
         </section>
+      </div>
 
       <section className="mt-6 rounded-3xl border border-fuchsia-300/25 bg-fuchsia-500/[0.07] p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -283,26 +349,22 @@ function JuegosPage() {
           </Button>
         </div>
 
-        {offerwallLinks.isError ? (
-          <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El muro de ofertas se está activando. Vuelve en un momento.</p>
-        ) : (
-          <div className="mb-4 grid gap-2 sm:grid-cols-2">
-            {offerwallButtons.map((item) => {
-              const configured = Boolean(item.url);
-              return (
-                <Button
-                  key={item.label}
-                  className="w-full gap-2"
-                  variant={configured ? "default" : "outline"}
-                  disabled={!configured || !session}
-                  onClick={() => void openOfferwall(item.url)}
-                >
-                  <ClipboardList className="size-4" /> {item.label}
-                </Button>
-              );
-            })}
-          </div>
-        )}
+        <div className="mb-4 grid gap-2 sm:grid-cols-2">
+          {offerwallButtons.map((item) => {
+            const configured = Boolean(item.url);
+            return (
+              <Button
+                key={item.label}
+                className="w-full gap-2"
+                variant={configured ? "default" : "outline"}
+                disabled={!configured || !session}
+                onClick={() => void openOfferwall(item.url)}
+              >
+                <ClipboardList className="size-4" /> {item.label}
+              </Button>
+            );
+          })}
+        </div>
 
         {!session ? (
           <p className="text-sm text-muted-foreground">

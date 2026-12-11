@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const OFFERWALL_POSTBACK_URL =
   "https://leudyia.onrender.com/api/offerwall/postback?secret=CUPIDO_POSTBACK_2026&provider=cpalead&subid={subid}&transaction_id={lead_id}&payout={payout}&coins={virtual_currency}&campaign_name={campaign_name}";
 
+export const DEFAULT_CPALEAD_OFFERWALL_URL = "https://www.fastrsrvr.com/wall/j5weW47Y";
+
 type OfferwallSettings = { cpaleadUrl: string; cpxUrl: string };
 
 const db = supabase as unknown as {
@@ -27,15 +29,19 @@ function readOfferwall(sections: unknown): OfferwallSettings {
     offerwall && typeof offerwall === "object" && !Array.isArray(offerwall)
       ? (offerwall as Record<string, unknown>)
       : {};
+  const cpaleadUrl =
+    typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim()
+      ? value.cpaleadUrl
+      : DEFAULT_CPALEAD_OFFERWALL_URL;
   return {
-    cpaleadUrl: typeof value.cpaleadUrl === "string" ? value.cpaleadUrl : "",
+    cpaleadUrl,
     cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "",
   };
 }
 
 export function OfferwallAdminCard() {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<OfferwallSettings>({ cpaleadUrl: "", cpxUrl: "" });
+  const [form, setForm] = useState<OfferwallSettings>({ cpaleadUrl: DEFAULT_CPALEAD_OFFERWALL_URL, cpxUrl: "" });
   const [copied, setCopied] = useState(false);
 
   const settingsQuery = useQuery({
@@ -117,7 +123,7 @@ export function OfferwallAdminCard() {
             onChange={(event) =>
               setForm((current) => ({ ...current, cpaleadUrl: event.target.value }))
             }
-            placeholder="https://… (usa {subid} donde debe ir el ID del usuario)"
+            placeholder={DEFAULT_CPALEAD_OFFERWALL_URL}
           />
         </div>
         <div className="space-y-2">
