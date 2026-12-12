@@ -932,13 +932,7 @@ function StorePage() {
                           : "border-white/10 bg-black/20 text-white/40"
                     }`}
                   >
-                    <span className="flex items-center justify-between text-sm font-bold">
-                      US${tier.toFixed(2)}
-                      {!unlocked && <LockKeyhole className="size-3.5 opacity-70" />}
-                    </span>
-                    <span className="block text-[10px] opacity-80">
-                      {isTestTier && withdrawalUi.testUsed ? "Prueba usada" : unlocked ? "Disponible" : `Faltan US${Math.max(0, tier - withdrawableUsd).toFixed(2)}`}
-                    </span>
+                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{isTestTier && withdrawalUi.testUsed ? "Prueba usada" : unlocked ? "Disponible" : `Faltan US${Math.max(0, tier - withdrawableUsd).toFixed(2)}`}</span>
                   </button>
                 );
               })}

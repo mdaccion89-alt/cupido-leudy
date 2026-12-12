@@ -964,8 +964,7 @@ function ProfilePage() {
             {profileTab === "posts" ? (
               <div>
                 <h2 className="mb-4 font-display text-xl text-white">Publicaciones de {displayName || "este perfil"}</h2>
-                <WallFeed
-                  onlyUserId={profileId}
+                <WallFeed galleryOnly onlyUserId={profileId}
                   hideUpload={!own}
                   emptyText="Esta persona todavía no tiene fotos ni videos publicados."
                 />
@@ -973,8 +972,7 @@ function ProfilePage() {
             ) : profileTab === "saved" ? (
               <div>
                 <h2 className="mb-4 font-display text-xl text-white">Guardados 🔖</h2>
-                <WallFeed
-                  savedOnly
+                <WallFeed galleryOnly savedOnly
                   hideUpload
                   emptyText="Aún no guardaste publicaciones. Toca 🔖 en cualquier foto o video."
                 />
@@ -982,15 +980,14 @@ function ProfilePage() {
             ) : (
               <div>
                 <h2 className="mb-4 font-display text-xl text-white">Favoritos ❤️</h2>
-                <WallFeed likedOnly hideUpload emptyText="Todavía no marcaste publicaciones como favoritas." />
+                <WallFeed galleryOnly likedOnly hideUpload emptyText="Todavía no marcaste publicaciones como favoritas." />
               </div>
             )}
           </>
         ) : (
           <div>
             <h2 className="mb-4 font-display text-xl text-white">Publicaciones de {displayName || "este perfil"}</h2>
-            <WallFeed
-              onlyUserId={profileId}
+            <WallFeed galleryOnly onlyUserId={profileId}
               hideUpload
               emptyText="Esta persona todavía no tiene fotos ni videos publicados."
             />
