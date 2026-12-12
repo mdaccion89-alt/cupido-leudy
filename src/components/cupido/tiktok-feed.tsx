@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+﻿import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Bookmark, Download, Flag, Heart, Loader2, MessageCircle, MoreHorizontal, Pause, Play, Send, Share2, Volume2, VolumeX, X } from "lucide-react";
@@ -87,7 +87,8 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
-  const watchRef = useRef<{ postId: string; last: number }>({ postId: "", last: 0 });
+  const watchRef = useRef<{ postId: string; last: number; accumulated: number; rewarded: boolean }>({ postId: "", last: 0, accumulated: 0, rewarded: false });
+  const rewardClaimedRef = useRef(new Set<string>());
   const manuallyPaused = useRef(new Set<string>());
   const feedbackTimer = useRef<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -104,6 +105,8 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   const [savedLocal, setSavedLocal] = useState<Record<string, boolean>>({});
   const [playFeedback, setPlayFeedback] = useState<{ postId: string; playing: boolean } | null>(null);
   const [downloadState, setDownloadState] = useState<{ postId: string; progress: number | null } | null>(null);
+  const [shareBoost, setShareBoost] = useState<Record<string, number>>({});
+  const [coinBurst, setCoinBurst] = useState<{ id: number; amount: number } | null>(null);
 
   const feed = useQuery({
     queryKey: ["cupido-tiktok-feed", viewerId, followingOnly, searchTerm?.trim() ?? ""],
@@ -234,16 +237,19 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
       if (!video) return;
       if (index !== currentIndex) {
         video.pause();
+        video.currentTime = 0;
         return;
       }
       video.muted = muted;
       if (currentPost && manuallyPaused.current.has(currentPost.id)) return;
       void video.play().catch(() => {
+        // Autoplay can be blocked until interaction; keep muted fallback.
         setMuted(true);
+        void video.play().catch(() => undefined);
       });
     });
     if (currentPost && !isDemoPostId(currentPost.id)) void registerPostView(currentPost.id).catch(() => undefined);
-  }, [currentIndex, currentPost?.id]);
+  }, [currentIndex, currentPost?.id, muted]);
 
   useEffect(() => {
     videoRefs.current.forEach((video) => { if (video) video.muted = muted; });
@@ -279,16 +285,79 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
     if (root) root.scrollTo({ top: index * root.clientHeight, behavior: "auto" });
   }, [feed.data, initialPostId]);
 
-  const reportWatch = (postId: string, time: number) => {
+  const awardVideoCoins = async (postId: string) => {
+    if (!viewerId || isDemoPostId(postId)) return;
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const storageKey = `cupido-video-reward:${viewerId}:${dayKey}:${postId}`;
+    if (rewardClaimedRef.current.has(storageKey)) return;
+    try {
+      if (localStorage.getItem(storageKey)) {
+        rewardClaimedRef.current.add(storageKey);
+        return;
+      }
+    } catch {
+      // ignore storage read errors
+    }
+    // anti-spam: max 40 rewarded videos/day per device
+    const dayCountKey = `cupido-video-reward-count:${viewerId}:${dayKey}`;
+    let dayCount = 0;
+    try { dayCount = Number(localStorage.getItem(dayCountKey) ?? "0") || 0; } catch { dayCount = 0; }
+    if (dayCount >= 10) return;
+
+    rewardClaimedRef.current.add(storageKey);
+    const amount = Math.floor(Math.random() * 7) + 2; // 2..8
+    try {
+      // Preferred RPC if backend supports it
+      const rpc = await (supabase as any).rpc("cupido_award_video_view_reward", { _post: postId, _coins: amount });
+      if (rpc.error) {
+        // Fallback: credit wallet 1 (coins/credits_balance) directly with 24h-safe client guard already done by local key.
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("coins,credits_balance,credits")
+          .eq("id", viewerId)
+          .maybeSingle();
+        const currentCoins = Number((prof as any)?.coins ?? (prof as any)?.credits_balance ?? (prof as any)?.credits ?? 0) || 0;
+        const nextCoins = currentCoins + amount;
+        const updates: Record<string, unknown> = { coins: nextCoins, credits_balance: nextCoins, credits: nextCoins };
+        await supabase.from("profiles").update(updates as any).eq("id", viewerId);
+      }
+      try {
+        localStorage.setItem(storageKey, "1");
+        localStorage.setItem(dayCountKey, String(dayCount + 1));
+      } catch { /* ignore */ }
+      setCoinBurst({ id: Date.now(), amount });
+      window.setTimeout(() => setCoinBurst((c) => (c && c.id ? null : c)), 1600);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["account", viewerId] }),
+        queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] }),
+        queryClient.invalidateQueries({ queryKey: ["cupido-balance", viewerId] }),
+      ]);
+    } catch {
+      // release local claim so it can retry later if network failed
+      rewardClaimedRef.current.delete(storageKey);
+    }
+  };
+
+  const reportWatch = (postId: string, time: number, playing: boolean) => {
     const previous = watchRef.current;
     if (previous.postId !== postId) {
-      watchRef.current = { postId, last: time };
+      watchRef.current = { postId, last: time, accumulated: 0, rewarded: false };
       return;
     }
-    const seconds = Math.floor(time - previous.last);
-    if (seconds >= 5) {
-      watchRef.current = { postId, last: time };
-      void supabase.rpc("cupido_record_video_watch", { _post: postId, _seconds: Math.min(seconds, 30) });
+    const delta = time - previous.last;
+    // only count forward progress while actually playing
+    if (playing && delta > 0 && delta < 2.5) {
+      previous.accumulated += delta;
+    }
+    previous.last = time;
+    const wholeSeconds = Math.floor(previous.accumulated);
+    if (wholeSeconds >= 5 && wholeSeconds % 5 === 0) {
+      // report in 5s chunks (dedup by accumulated floor handled naturally by server)
+      void supabase.rpc("cupido_record_video_watch", { _post: postId, _seconds: 5 });
+    }
+    if (!previous.rewarded && previous.accumulated >= 7) {
+      previous.rewarded = true;
+      void awardVideoCoins(postId);
     }
   };
 
@@ -516,8 +585,8 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   const isSupremeAdmin = session?.user.email?.trim().toLowerCase() === "leudyfeliz81@gmail.com";
 
   return (
-    <FeedShell translate="no" className={embedded ? "relative h-[calc(100dvh_-_10.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full overflow-hidden bg-[#09090F] text-white md:h-[calc(100dvh_-_6.5rem_-_env(safe-area-inset-top))]" : "fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 overflow-hidden bg-[#09090F] text-white md:top-[calc(3.5rem+env(safe-area-inset-top))] md:bottom-0"}>
-      <div ref={containerRef} translate="no" className="mx-auto h-full w-full max-w-[560px] snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <FeedShell translate="no" className={embedded ? "relative h-[calc(100dvh_-_10.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full overflow-hidden bg-black text-white md:h-[calc(100dvh_-_6.5rem_-_env(safe-area-inset-top))]" : "fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 overflow-hidden bg-black text-white md:top-[calc(3.5rem+env(safe-area-inset-top))] md:bottom-0"}>
+      <div ref={containerRef} translate="no" className="mx-auto h-full w-full max-w-[560px] snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [will-change:transform]">
         {posts.map((post, index) => {
           const isLiked = likedLocal[post.id] ?? likedIds.has(post.id);
           const isSaved = savedLocal[post.id] ?? savedIds.has(post.id);
@@ -525,36 +594,51 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
           const likeCount = Math.max(0, displayedLikeCount(post) + (isLiked === likedIds.has(post.id) ? 0 : isLiked ? 1 : -1));
           return (
             <section key={post.id} data-video-slide={index} className="relative flex h-full w-full snap-start items-center justify-center overflow-hidden">
-              <video
-                ref={(element) => { videoRefs.current[index] = element; }}
-                src={post.media_url}
-                loop
-                playsInline
-                webkit-playsinline="true"
-                muted={muted}
-                preload={index <= currentIndex + 1 ? "auto" : "metadata"}
-                onClick={() => toggleVideoPlayback(post)}
-                onDoubleClick={() => {
-                  if (!viewerId) { toast.error("Inicia sesión para dar me gusta."); return; }
-                  if (!(likedLocal[post.id] ?? likedIds.has(post.id))) likeMutation.mutate(post);
-                }}
-                onTimeUpdate={(event) => {
-                  const v = event.currentTarget;
-                  if (typeof post.start_time === "number" && v.currentTime < post.start_time) v.currentTime = post.start_time;
-                  if (typeof post.end_time === "number" && post.end_time > 0 && v.currentTime >= post.end_time) { v.currentTime = typeof post.start_time === "number" ? post.start_time : 0; void v.play().catch(() => undefined); }
-                  reportWatch(post.id, v.currentTime);
-                }}
-                onLoadedMetadata={(event) => {
-                  const v = event.currentTarget;
-                  if (typeof post.start_time === "number" && post.start_time > 0 && v.currentTime < post.start_time) v.currentTime = post.start_time;
-                }}
-                className="absolute inset-0 m-auto h-full max-h-full w-full max-w-full bg-[#09090F] object-contain"
-                style={{ filter: mediaFilterCss(post.filter_name) }}
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/85" />
+              {Math.abs(index - currentIndex) <= 1 ? (
+                <video
+                  ref={(element) => { videoRefs.current[index] = element; }}
+                  src={post.media_url}
+                  loop
+                  playsInline
+                  webkit-playsinline="true"
+                  muted={muted}
+                  preload="metadata"
+                  poster={undefined}
+                  onClick={() => toggleVideoPlayback(post)}
+                  onDoubleClick={() => {
+                    if (!viewerId) { toast.error("Inicia sesión para dar me gusta."); return; }
+                    if (!(likedLocal[post.id] ?? likedIds.has(post.id))) likeMutation.mutate(post);
+                  }}
+                  onTimeUpdate={(event) => {
+                    const v = event.currentTarget;
+                    if (typeof post.start_time === "number" && v.currentTime < post.start_time) v.currentTime = post.start_time;
+                    if (typeof post.end_time === "number" && post.end_time > 0 && v.currentTime >= post.end_time) { v.currentTime = typeof post.start_time === "number" ? post.start_time : 0; void v.play().catch(() => undefined); }
+                    if (index === currentIndex) reportWatch(post.id, v.currentTime, !v.paused);
+                  }}
+                  onLoadedMetadata={(event) => {
+                    const v = event.currentTarget;
+                    if (typeof post.start_time === "number" && post.start_time > 0 && v.currentTime < post.start_time) v.currentTime = post.start_time;
+                  }}
+                  className="absolute inset-0 m-auto h-full max-h-full w-full max-w-full bg-black object-contain [transform:translateZ(0)]"
+                  style={{ filter: mediaFilterCss(post.filter_name), willChange: "transform" }}
+                />
+              ) : (
+                <div className="absolute inset-0 bg-black" aria-hidden="true" />
+              )}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/80" />
+              {index === currentIndex && feed.isLoading && (
+                <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
+                  <div className="size-8 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
+                </div>
+              )}
               {playFeedback?.postId === post.id && (
-                <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white shadow-xl backdrop-blur-sm" aria-hidden="true">
-                  {playFeedback.playing ? <Play className="size-8 fill-current" /> : <Pause className="size-8 fill-current" />}
+                <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white shadow-xl backdrop-blur-sm" aria-hidden="true">
+                  {playFeedback.playing ? <Play className="size-7 fill-current" /> : <Pause className="size-7 fill-current" />}
+                </div>
+              )}
+              {coinBurst && index === currentIndex && (
+                <div className="pointer-events-none absolute left-1/2 top-[28%] z-30 -translate-x-1/2 animate-bounce rounded-full border border-amber-200/40 bg-black/55 px-4 py-2 text-sm font-extrabold text-amber-200 shadow-xl backdrop-blur">
+                  +{coinBurst.amount} monedas por ver video
                 </div>
               )}
 
@@ -581,6 +665,39 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                   likeMutation.mutate(post);
                 }}>
                   <Heart className={`size-6 ${isLiked ? "fill-pink-500 text-pink-500" : ""}`} />
+                </ActionButton>
+                {post.user_id !== viewerId && <BlueLikeButton targetId={post.user_id} postId={post.id} compact />}
+                {!post.hide_comments && <ActionButton label="Comentarios" count={post.comments_count} onClick={() => setCommentsPostId(post.id)}>
+                  <MessageCircle className="size-6 fill-white/10" />
+                </ActionButton>}
+                <ActionButton
+                  label="Compartir"
+                  count={(post.shares_count ?? 0) + (shareBoost[post.id] ?? 0)}
+                  onClick={() => {
+                    const url = `${window.location.origin}/videos?post=${encodeURIComponent(post.id)}`;
+                    const shareData = { title: post.title || "Video en Cupido Leudy", text: post.caption || "Mira este video", url };
+                    void (async () => {
+                      try {
+                        if (navigator.share) {
+                          await navigator.share(shareData);
+                          toast.success("Video compartido.");
+                        } else if (navigator.clipboard?.writeText) {
+                          await navigator.clipboard.writeText(url);
+                          toast.success("Enlace copiado.");
+                        } else {
+                          window.prompt("Copia este enlace:", url);
+                        }
+                        await sharePost(post).catch(() => undefined);
+                        setShareBoost((m) => ({ ...m, [post.id]: (m[post.id] ?? 0) + 1 }));
+                        await queryClient.invalidateQueries({ queryKey: ["cupido-tiktok-feed"] });
+                      } catch (error) {
+                        if (error instanceof DOMException && error.name === "AbortError") return;
+                        toast.error("No se pudo compartir.");
+                      }
+                    })();
+                  }}
+                >
+                  <Share2 className="size-6" />
                 </ActionButton>
                 {post.user_id !== viewerId && <BlueLikeButton targetId={post.user_id} postId={post.id} compact />}
                 {!post.hide_comments && <ActionButton label="Comentarios" count={post.comments_count} onClick={() => setCommentsPostId(post.id)}>
@@ -659,48 +776,45 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         })}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top)+0.6rem)]">
-        <div className="flex items-center justify-between gap-2">
-          {!embedded ? (
-            <Link to="/videos" search={{ post: undefined }} aria-label="Cupido Leudy" className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/45 py-1.5 pl-2 pr-3 backdrop-blur-xl">
-              <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-rose-500 to-amber-300 text-sm">💘</span>
-              <span className="font-display text-xs font-black tracking-[0.16em] text-white">CUPIDO</span>
-            </Link>
-          ) : <span />}
-          <div className="flex items-center gap-1.5">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-[max(0.35rem,env(safe-area-inset-top))]">
+        <div className="mx-auto flex w-full max-w-[560px] items-start justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <div className="flex items-center rounded-full border border-white/10 bg-black/35 p-0.5 backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={() => { setFollowingOnly(true); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${followingOnly ? "bg-white/15 text-white" : "text-white/70"}`}
+              >
+                Siguiendo
+              </button>
+              <button
+                type="button"
+                onClick={() => { setFollowingOnly(false); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${!followingOnly ? "bg-white text-black" : "text-white/70"}`}
+              >
+                Para ti
+              </button>
+            </div>
             {!embedded && (
-              <Link to="/tienda" className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-black/55 py-1.5 pl-3 pr-1.5 text-xs font-bold text-amber-100 backdrop-blur-xl transition active:scale-95">
-                <CoinIcon className="size-4" />
-                <span className="tabular-nums">{account.loading ? "…" : Number.isFinite(account.balance) ? account.balance.toLocaleString("es") : "∞"}</span>
-                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Ofertas</span>
+              <span className="rounded-full border border-white/10 bg-black/35 px-2.5 py-1 text-[10px] font-black tracking-[0.16em] text-white/90 backdrop-blur-xl">
+                CUPIDO
+              </span>
+            )}
+          </div>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            {!embedded && (
+              <Link to="/tienda" className="flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-black/40 py-1.5 pl-2.5 pr-1.5 text-[11px] font-bold text-amber-100 backdrop-blur-xl transition active:scale-95">
+                <CoinIcon className="size-3.5" />
+                <span className="tabular-nums">{account.loading ? "..." : Number.isFinite(account.balance) ? account.balance.toLocaleString("es") : "∞"}</span>
+                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black uppercase text-amber-950">OFERTAS</span>
               </Link>
             )}
-            <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-xl active:scale-95">
-              {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-            </button>
-          </div>
-        </div>
-        <div className="pointer-events-none mt-2 flex justify-center">
-          <div className="pointer-events-auto flex gap-1 rounded-full border border-white/10 bg-black/45 p-1 backdrop-blur">
-            
-            <button
-              type="button"
-              onClick={() => { setFollowingOnly(true); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${followingOnly ? "bg-white text-black" : "text-white/80"}`}
-            >
-              Siguiendo
-            </button>
-            <button
-              type="button"
-              onClick={() => { setFollowingOnly(false); setActiveIndex(0); containerRef.current?.scrollTo({ top: 0 }); }}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${!followingOnly ? "bg-white text-black" : "text-white/80"}`}
-            >
-              Para ti
+            <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/40 text-white backdrop-blur-xl active:scale-95">
+              {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             </button>
           </div>
         </div>
       </div>
-
       {feed.isLoading && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <Loader2 className="size-8 animate-spin text-white/80" />

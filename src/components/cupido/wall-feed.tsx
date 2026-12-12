@@ -378,12 +378,38 @@ export function WallFeed({
   const dislikedIds = feed.data?.disliked instanceof Set ? feed.data.disliked : new Set<string>();
   const savedIds = feed.data?.saved instanceof Set ? feed.data.saved : new Set<string>();
   const showTabs = showScopeTabs && !videoOnly && !onlyUserId && !savedOnly;
+  const [visibility, setVisibility] = useState<"public" | "followers">("public");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const progressTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (uploading) {
+      setUploadProgress(8);
+      if (progressTimer.current) window.clearInterval(progressTimer.current);
+      progressTimer.current = window.setInterval(() => {
+        setUploadProgress((p) => (p < 90 ? p + Math.max(1, Math.round((90 - p) * 0.12)) : p));
+      }, 350);
+    } else {
+      if (progressTimer.current) { window.clearInterval(progressTimer.current); progressTimer.current = null; }
+      setUploadProgress((p) => (p > 0 ? 100 : 0));
+      const t = window.setTimeout(() => setUploadProgress(0), 500);
+      return () => window.clearTimeout(t);
+    }
+    return () => { if (progressTimer.current) { window.clearInterval(progressTimer.current); progressTimer.current = null; } };
+  }, [uploading]);
+
+  const pickGallery = () => {
+    if (fileRef.current) {
+      fileRef.current.accept = videoOnly ? "video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v" : "image/*,video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v";
+      fileRef.current.click();
+    }
+  };
 
   return (
     <div className="space-y-5 break-words pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0">
       {!hideUpload && galleryOnly && (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-zinc-300">Agrega una foto a tu galería</p>
+          <p className="text-sm text-zinc-300">Agrega una foto a tu galer?a</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-300">
             <label className="flex items-center gap-2"><input type="checkbox" checked={hideLikes} onChange={(event) => setHideLikes(event.target.checked)} />Ocultar recuento de Me gusta</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={hideComments} onChange={(event) => setHideComments(event.target.checked)} />Ocultar / desactivar comentarios</label>
@@ -393,124 +419,144 @@ export function WallFeed({
         </div>
       )}
       {!hideUpload && !galleryOnly && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:flex-row sm:items-center">
-          <div className="flex-1">
-            <p className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Play className="h-4 w-4 text-pink-300" /> {videoOnly ? "Publica un video permanente" : "Publica en tu muro"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {videoOnly
-                ? "Videos MP4/WEBM/MOV de hasta 50 MB y 30 segundos. La publicación permanece en tu perfil."
-                : "Fotos comprimidas y videos MP4/WEBM/MOV de hasta 50 MB. Se publican al instante."}
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Título opcional" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm" />
-            <MentionInput value={caption} onChange={setCaption} placeholder={videoOnly ? "Describe tu video…" : "Escribe una publicación o describe tu foto o video… Usa @ para mencionar y # para etiquetar."} className="min-h-20 w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm" />
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-300">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={hideLikes} onChange={(event) => setHideLikes(event.target.checked)} />Ocultar recuento de Me gusta</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={hideComments} onChange={(event) => setHideComments(event.target.checked)} />Ocultar / desactivar comentarios</label>
+        <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-[radial-gradient(circle_at_top,_rgba(244,63,94,0.18),_transparent_38%),linear-gradient(180deg,rgba(255,255,255,0.06),rgba(255,255,255,0.02))] p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 text-base font-semibold text-white">
+                <Play className="h-4 w-4 text-pink-300" /> {videoOnly ? "Crear video" : "Crear publicaci?n"}
+              </p>
+              <p className="mt-1 text-xs text-white/60">Estudio estilo TikTok/YouTube. MP4/WEBM/MOV hasta 50 MB (videos m?x. 30s) o foto.</p>
             </div>
+            <span className="rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-100">Creator Studio</span>
           </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept={videoOnly ? "video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v" : "image/*,video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v"}
-            className="hidden"
-            onChange={(event) => void handlePick(event.target.files?.[0] ?? null)}
-          />
-          <MediaComposer
-            cameraOnly
-            disabled={uploading}
-            onFilterChange={setMediaFilter}
-            onFile={(file, filter) => setDraft({ file, filter })}
-          />
-          <Button onClick={() => fileRef.current?.click()} disabled={uploading} variant="outline" className="gap-2">
-            <Upload className="h-4 w-4" />
-            {videoOnly ? "Elegir video" : "Elegir foto o video"}
-          </Button>
-          <Button onClick={() => void handleTextPost()} disabled={uploading || !viewerId || !caption.trim()} variant="secondary">
-            {uploading ? "Publicando…" : "Publicar"}
-          </Button>
-        </div>
-      )}
 
-      {!hideUpload && !draft && caption.trim() && (
-        <div className="relative min-h-36 overflow-hidden rounded-2xl bg-gradient-to-br from-pink-700 via-fuchsia-800 to-slate-950 p-5 text-white" style={{ filter: mediaFilterCss(mediaFilter) }}>
-          <p className="relative z-[1] whitespace-pre-wrap break-words">{title.trim() && <span className="mb-2 block text-lg font-semibold">{title}</span>}{caption}</p>
-        </div>
-      )}
+          <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="space-y-3">
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void handlePick(f); }}
+                className="group relative flex min-h-52 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-pink-300/45 bg-black/25 px-4 py-6 text-center transition hover:border-pink-300/80 hover:bg-pink-500/[0.06]"
+              >
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={videoOnly ? "video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v" : "image/*,video/*,.mp4,.mov,.webm,.mkv,.3gp,.m4v"}
+                  className="hidden"
+                  onChange={(event) => void handlePick(event.target.files?.[0] ?? null)}
+                />
+                <div className="mb-3 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-rose-500/30 to-fuchsia-500/20 text-pink-100 ring-1 ring-white/10 shadow-[0_0_0_6px_rgba(244,63,94,0.06)]">
+                  <Upload className="size-6" />
+                </div>
+                <p className="text-sm font-semibold text-white">Arrastra tu video/foto aqu?</p>
+                <p className="mt-1 text-xs text-white/55">o toca para seleccionar desde tu dispositivo</p>
+                <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] text-white/60">MP4 ? WEBM ? MOV ? JPG ? PNG</p>
+              </label>
 
-      {draft && previewUrl && !hideUpload && (
-        <div className="rounded-2xl border border-pink-400/25 bg-pink-500/[0.06] p-4">
-          <p className="mb-3 text-sm font-semibold text-white">Vista previa</p>
-          <div className="relative overflow-hidden rounded-xl bg-black">
-          {isVideoFile(draft.file) ? (
-            <div className="mx-auto w-full max-w-sm">
-              <video
-                ref={trimVideoRef}
-                src={previewUrl}
-                controls
-                playsInline
-                webkit-playsinline="true"
-                className="aspect-[9/16] max-h-[60dvh] w-full rounded-xl bg-[#09090F] object-contain"
-                style={{ filter: mediaFilterCss(draft.filter) }}
-                onLoadedMetadata={(e) => {
-                  const d = Math.floor(e.currentTarget.duration || 0);
-                  setTrimDuration(d);
-                  setTrimStart(0);
-                  setTrimEnd(Math.min(30, d || 30));
-                }}
-                onTimeUpdate={(e) => {
-                  const v = e.currentTarget;
-                  if (v.currentTime < trimStart) v.currentTime = trimStart;
-                  if (trimEnd > trimStart && v.currentTime >= trimEnd) { v.currentTime = trimStart; void v.play().catch(() => undefined); }
-                }}
-              />
-              <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-white">
-                <p className="font-semibold text-pink-100">Recortar video (máx. 30s)</p>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-white/70"><span>Inicio: {trimStart}s</span><span>Fin: {trimEnd}s</span><span>Duración: {Math.max(0, trimEnd - trimStart)}s</span></div>
-                <label className="block">Inicio
-                  <input type="range" min={0} max={Math.max(0, trimDuration)} value={trimStart} onChange={(e) => {
-                    const v = Number(e.target.value);
-                    const nextStart = Math.min(v, Math.max(0, trimEnd - 1));
-                    setTrimStart(Math.max(0,nextStart));
-                    const minEnd = Math.max(0,nextStart) + 1;
-                    let nextEnd = trimEnd;
-                    if (nextEnd < minEnd) nextEnd = minEnd;
-                    if (nextEnd - Math.max(0,nextStart) > 30) nextEnd = Math.max(0,nextStart) + 30;
-                    if (trimDuration) nextEnd = Math.min(nextEnd, trimDuration);
-                    setTrimEnd(nextEnd);
-                    if (trimVideoRef.current) trimVideoRef.current.currentTime = Math.max(0,nextStart);
-                  }} className="mt-1 w-full" />
-                </label>
-                <label className="block">Fin
-                  <input type="range" min={1} max={Math.max(1, trimDuration || 30)} value={trimEnd} onChange={(e) => {
-                    let v = Number(e.target.value);
-                    v = Math.max(trimStart + 1, v);
-                    v = Math.min(v, trimStart + 30);
-                    if (trimDuration) v = Math.min(v, trimDuration);
-                    setTrimEnd(v);
-                  }} className="mt-1 w-full" />
-                </label>
-                <p className="text-[11px] text-white/60">El feed reproducirá solo el tramo seleccionado.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={pickGallery} className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-pink-300/35 hover:bg-white/[0.07] active:scale-[0.99]">
+                  <span className="grid size-11 place-items-center rounded-xl bg-sky-500/15 text-sky-200 ring-1 ring-sky-300/20"><Upload className="size-5" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white">Subir de Galer?a</span>
+                    <span className="block text-[11px] text-white/55">Video o foto</span>
+                  </span>
+                </button>
+                <button type="button" onClick={() => document.getElementById('cupido-camera-block')?.scrollIntoView({behavior:'smooth', block:'center'})} className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-pink-300/35 hover:bg-white/[0.07] active:scale-[0.99]">
+                  <span className="grid size-11 place-items-center rounded-xl bg-rose-500/15 text-rose-200 ring-1 ring-rose-300/20"><Play className="size-5" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white">Grabar Video</span>
+                    <span className="block text-[11px] text-white/55">Abre la c?mara</span>
+                  </span>
+                </button>
+              </div>
+
+              <div id="cupido-camera-block" className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                <p className="mb-2 text-xs font-medium text-white/70">C?mara / filtro</p>
+                <MediaComposer cameraOnly disabled={uploading} onFilterChange={setMediaFilter} onFile={(file, filter) => setDraft({ file, filter })} />
               </div>
             </div>
-          ) : (
-            <img src={previewUrl} alt="Vista previa de la publicación" className="max-h-80 w-full rounded-xl bg-[#09090F] object-contain" style={{ filter: mediaFilterCss(draft.filter) }} />
-          )}
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={uploading}>
-              Quitar
-            </Button>
-            <Button type="button" onClick={() => void handleUpload(draft.file, draft.filter)} disabled={uploading} className="gap-2">
-              <Upload className="size-4" /> {uploading ? "Publicando…" : "Publicar"}
-            </Button>
-          </div>
+
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-white/10 bg-black/25 p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-white/55">Vista previa en vivo</p>
+                  <span className="text-[11px] text-white/45">{draft ? (isVideoFile(draft.file) ? "Video" : "Imagen") : "Sin archivo"}</span>
+                </div>
+                <div className="relative overflow-hidden rounded-xl bg-[#09090F] aspect-[9/16] max-h-[420px] ring-1 ring-white/5">
+                  {draft && previewUrl ? (
+                    isVideoFile(draft.file) ? (
+                      <video ref={trimVideoRef} src={previewUrl} controls playsInline webkit-playsinline="true" className="h-full w-full object-contain bg-black" style={{ filter: mediaFilterCss(draft.filter) }}
+                        onLoadedMetadata={(e) => { const d = Math.floor(e.currentTarget.duration || 0); setTrimDuration(d); setTrimStart(0); setTrimEnd(Math.min(30, d || 30)); }}
+                        onTimeUpdate={(e) => { const v = e.currentTarget; if (v.currentTime < trimStart) v.currentTime = trimStart; if (trimEnd > trimStart && v.currentTime >= trimEnd) { v.currentTime = trimStart; void v.play().catch(() => undefined); } }} />
+                    ) : (
+                      <img src={previewUrl} alt="Vista previa" className="h-full w-full object-contain bg-black" style={{ filter: mediaFilterCss(draft.filter) }} />
+                    )
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center text-center p-6">
+                      <div>
+                        <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-white/5 text-white/60"><Play className="size-6" /></div>
+                        <p className="text-sm font-medium text-white/80">Tu preview aparecer? aqu?</p>
+                        <p className="mt-1 text-xs text-white/45">Sube o graba para ver el resultado antes de publicar.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {draft && isVideoFile(draft.file) && (
+                  <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-white">
+                    <p className="font-semibold text-pink-100">Recortar video (m?x. 30s)</p>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-white/70"><span>Inicio: {trimStart}s</span><span>Fin: {trimEnd}s</span><span>Duraci?n: {Math.max(0, trimEnd - trimStart)}s</span></div>
+                    <label className="block">Inicio
+                      <input type="range" min={0} max={Math.max(0, trimDuration)} value={trimStart} onChange={(e) => { const v = Number(e.target.value); const nextStart = Math.min(v, Math.max(0, trimEnd - 1)); setTrimStart(Math.max(0,nextStart)); const minEnd = Math.max(0,nextStart) + 1; let nextEnd = trimEnd; if (nextEnd < minEnd) nextEnd = minEnd; if (nextEnd - Math.max(0,nextStart) > 30) nextEnd = Math.max(0,nextStart) + 30; if (trimDuration) nextEnd = Math.min(nextEnd, trimDuration); setTrimEnd(nextEnd); if (trimVideoRef.current) trimVideoRef.current.currentTime = Math.max(0,nextStart); }} className="mt-1 w-full" />
+                    </label>
+                    <label className="block">Fin
+                      <input type="range" min={1} max={Math.max(1, trimDuration || 30)} value={trimEnd} onChange={(e) => { let v = Number(e.target.value); v = Math.max(trimStart + 1, v); v = Math.min(v, trimStart + 30); if (trimDuration) v = Math.min(v, trimDuration); setTrimEnd(v); }} className="mt-1 w-full" />
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="T?tulo (opcional)" className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-pink-300/40" />
+                <div className="relative">
+                  <MentionInput value={caption} onChange={(v) => setCaption(v.slice(0, 500))} placeholder={videoOnly ? "Describe tu video... Usa @ y #" : "Escribe una descripci?n... Usa @ para mencionar y # para etiquetar."} className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 pr-14 text-sm text-white placeholder:text-white/35" />
+                  <span className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-white/40">{caption.length}/500</span>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-white/70">Visibilidad</span>
+                  <select value={visibility} onChange={(e) => setVisibility(e.target.value === "followers" ? "followers" : "public")} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-pink-300/40">
+                    <option value="public" className="bg-[#140f16]">P?blico / Normal</option>
+                    <option value="followers" className="bg-[#140f16]">Solo seguidores</option>
+                  </select>
+                </label>
+                <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                  <span className="mb-2 block text-xs font-medium text-white/70">Opciones</span>
+                  <div className="flex flex-col gap-2 text-xs text-zinc-200">
+                    <label className="flex items-center justify-between gap-3"><span>Ocultar likes</span><input type="checkbox" className="h-4 w-4 accent-pink-500" checked={hideLikes} onChange={(event) => setHideLikes(event.target.checked)} /></label>
+                    <label className="flex items-center justify-between gap-3"><span>Ocultar comentarios</span><input type="checkbox" className="h-4 w-4 accent-pink-500" checked={hideComments} onChange={(event) => setHideComments(event.target.checked)} /></label>
+                  </div>
+                </div>
+              </div>
+
+              {(uploading || uploadProgress > 0) && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-white/60"><span>{uploading ? "Subiendo contenido..." : "Completado"}</span><span>{Math.min(100, Math.round(uploadProgress))}%</span></div>
+                  <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-400 transition-[width] duration-300" style={{ width: `${Math.min(100, Math.round(uploadProgress))}%` }} /></div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" onClick={() => { if (draft) void handleUpload(draft.file, draft.filter); else void handleTextPost(); }} disabled={uploading || !viewerId || (!draft && !caption.trim())} className="h-11 flex-1 gap-2 rounded-xl bg-gradient-to-r from-rose-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_10px_30px_rgba(244,63,94,0.28)] hover:brightness-110">
+                  <Upload className="size-4" /> {uploading ? "Publicando..." : "Publicar ahora"}
+                </Button>
+                {draft && <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={uploading} className="h-11 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10">Quitar</Button>}
+              </div>
+              <p className="text-[11px] text-white/40">{visibility === "followers" ? "Visibilidad: Solo seguidores (se aplicar? cuando el backend lo soporte)." : "Visibilidad: P?blico / Normal."}</p>
+            </div>
           </div>
         </div>
       )}
-
       {!composerOnly && <>
       {showTabs && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar publicaciones">

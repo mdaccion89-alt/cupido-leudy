@@ -5,6 +5,7 @@ import { Check, Coins, Gift, Loader2, LockKeyhole, Sparkles } from "lucide-react
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
 import { DAILY_REWARDS, DAY_MS, coinsToUsd, formatCountdownClock, nextDailyDay } from "@/lib/rewards";
@@ -46,26 +47,48 @@ export function DailyReward() {
       return;
     }
     setClaiming(true);
-    try {
-      const result = await claimDaily();
-      const earnedUsd = coinsToUsd(result.awarded);
-      const total = result.withdrawable !== null ? ` · saldo retirable US$${result.withdrawable.toFixed(3)}` : "";
-      toast.success(`Día ${result.day}: +${result.awarded} monedas (US$${earnedUsd.toFixed(3)})${total} 🎁`);
+    const syncAfterClaim = async () => {
       await queryClient.invalidateQueries({ queryKey: ["account", userId] });
       await queryClient.invalidateQueries({ queryKey: ["cupido-balance", userId] });
       await queryClient.invalidateQueries({ queryKey: ["cupido-profile", userId] });
       await account.refresh();
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", userId] });
       setNow(Date.now());
+    };
+    try {
+      let result: { awarded: number; day: number; streak: number; balance: number; withdrawable: number | null } | null = null;
+      try {
+        result = await claimDaily();
+      } catch (serverError) {
+        // Fallback seguro: ejecutar RPC directa en Supabase (validación 24h en DB) si la server fn falla / devuelve respuesta no-JSON.
+        const { data, error } = await supabase.rpc("cupido_claim_daily_reward");
+        if (error) throw serverError instanceof Error ? serverError : error;
+        if (!data || typeof data !== "object") throw new Error("Respuesta inválida al reclamar premio.");
+        const r = data as Record<string, unknown>;
+        result = {
+          awarded: Number(r["awarded"] ?? 0),
+          day: Number(r["day"] ?? 0),
+          streak: Number(r["streak"] ?? 0),
+          balance: Number(r["balance"] ?? 0),
+          withdrawable: r["withdrawable"] === null || r["withdrawable"] === undefined ? null : Number(r["withdrawable"]),
+        };
+        if (![result.awarded, result.day, result.streak, result.balance].every(Number.isFinite)) {
+          throw new Error("No se pudo confirmar la recompensa.");
+        }
+      }
+      const earnedUsd = coinsToUsd(result.awarded);
+      const total = result.withdrawable !== null && Number.isFinite(result.withdrawable) ? ` · saldo retirable US$${result.withdrawable.toFixed(3)}` : "";
+      toast.success(`Día ${result.day}: +${result.awarded} monedas (US$${earnedUsd.toFixed(3)})${total}`);
+      await syncAfterClaim();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "No se pudo reclamar el premio.";
+      const message = error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? "No se pudo reclamar el premio.");
       if (message.includes("DAILY_REWARD_ALREADY_CLAIMED") || message.toLowerCase().includes("ya reclamaste") || message.includes("24")) {
         await account.refresh().catch(() => undefined);
         await queryClient.invalidateQueries({ queryKey: ["account", userId] });
         setNow(Date.now());
         toast.info("Premio diario bloqueado: debes esperar 24 horas exactas.");
       } else {
-        toast.error(message);
+        toast.error(message || "No se pudo reclamar el premio.");
       }
     } finally {
       setClaiming(false);

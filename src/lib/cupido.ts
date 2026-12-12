@@ -1,4 +1,4 @@
-export const BRAND = "Cupido Leudy ❤️";
+﻿export const BRAND = "Cupido Leudy ❤️";
 export const SLOGAN = "Personas reales, conexiones reales";
 export const TERMS_VERSION = "2026-01";
 export const FOOTER_COPYRIGHT = "© 2026 Cupido Leudy ❤️. Todos los derechos reservados.";
@@ -9,29 +9,29 @@ export const ADS_URL = "/legal?doc=ads";
 export const PERMISSIONS_URL = "/legal?doc=permissions";
 
 export const TERMS_TITLE = "Manual de Uso y Normas";
-export const TERMS_TEXT = `MANUAL DE USO Y NORMAS — ${BRAND}
+export const TERMS_TEXT = `MANUAL DE USO Y NORMAS - 
 
-1. Quién puede usar Cupido Leudy
-Debes tener al menos 18 años y crear un perfil real. Se prohíben menores de edad, suplantaciones y perfiles falsos. El Escudo Cupido revisa fotos y comportamientos; el Admin Supremo puede suspender cualquier cuenta.
+1. Qué es Cupido Leudy
+Cupido Leudy es una plataforma social de videos cortos, creadores de contenido, juegos, encuestas y recompensas reales. Aquí puedes publicar, descubrir contenido, participar en misiones y construir tu comunidad.
 
-2. Tu perfil
-Usa una foto real de rostro. No se permiten desnudos, contenido sexual explícito, armas, drogas ni imágenes de otras personas sin consentimiento. La selfie de verificación es opcional y solo el Admin Supremo puede aprobar la insignia azul; nunca se comparte públicamente.
+2. Edad y cuenta real
+El uso está permitido solo para mayores de 18 años. Está prohibido crear cuentas falsas, suplantar identidades o usar información engañosa. El Escudo Cupido y el Admin Supremo pueden revisar, limitar o suspender cuentas por seguridad.
 
-3. Convivencia
-Trata a los demás con respeto. Están prohibidos el acoso, la discriminación, el spam, la solicitud de dinero ajeno a la plataforma y cualquier contenido ilegal. Puedes bloquear, denunciar o dejar de seguir a quien quieras.
+3. Uso permitido y prohibido
+Se prohíbe usar bots, multicuentas, trampas en offerwalls, manipulación de videos/recompensas o cualquier intento de fraude. Las actividades y recompensas son auditadas por Escudo Cupido y el Admin Supremo. El contenido ilegal, sexual explícito, violento, de odio o spam no está permitido.
 
-4. Chat, notas de voz y llamadas
-Las notas de voz son gratis. Las Llamadas en Vivo (Hot / Café) consumen monedas brillantes: Café 50, Hot 100. Los Lives solo pueden ser transmitidos por perfiles con Insignia Azul. No grabes ni compartas conversaciones privadas sin permiso.
+4. Publicaciones y convivencia
+Publica solo contenido que tengas derecho a compartir. Respeta a otros usuarios, no acoses ni solicites datos sensibles. Puedes reportar o bloquear cuentas desde la plataforma.
 
-5. Créditos, regalos y retiros
-Las monedas compradas y las 500 monedas de bienvenida sirven para enviar regalos; no son dinero ni se pueden retirar. Las monedas de bienvenida se desbloquean para regalar después de una compra real. El saldo retirable contiene únicamente ganancias reales acreditadas por regalos elegibles o monetización. El mínimo de retiro es US$0.01 y se paga por un método disponible en tu país. Los retiros son revisados por el Admin Supremo.
+5. Recompensas y 2 billeteras independientes
+Billetera 1 (Juegos/Videos/Encuestas): acumula monedas por actividades verificadas. Tasa de conversión: 125 monedas = .01 USD para retiros elegibles.
+Billetera 2 (Creador/Likes Azules): corresponde a ingresos/valor de creador y likes azules; es independiente, con sus propias reglas y no se mezcla con la Billetera 1.
 
-6. Seguridad
-Nunca compartas contraseñas, códigos ni datos bancarios en el chat. Cupido Leudy jamás te pedirá dinero por fuera de PayPal. Reporta cualquier sospecha al Escudo Cupido.
+6. Retiros y verificación
+Los retiros se calculan desde el saldo real disponible y pueden requerir validación antifraude. Intentos de abuso, datos falsos o actividad irregular pueden retrasar o anular pagos.
 
-7. Cambios
-Estas normas pueden actualizarse. Al continuar usando la app aceptas la versión vigente. El Admin Supremo acepta este manual automáticamente al iniciar sesión.`;
-
+7. Seguridad y cambios
+Nunca compartas contraseñas, códigos ni datos bancarios en chats. Estas normas pueden actualizarse; al continuar usando la app aceptas la versión vigente.`;
 export const PRIVACY_TEXT = `POLÍTICA DE PRIVACIDAD — ${BRAND}
 
 1. Datos que tratamos
