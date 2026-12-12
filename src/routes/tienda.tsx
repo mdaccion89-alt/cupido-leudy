@@ -279,6 +279,9 @@ function StorePage() {
           const nextCoins = currentCoins + 500;
           const upd: any = { coins: nextCoins, credits_balance: nextCoins, credits: nextCoins, welcome_bonus_claimed: true, welcome_withdrawal_used: true, is_verified: true, verification_status: "approved" };
           const { error: bonusErr } = await supabase.from("profiles").update(upd).eq("id", viewerId);
+          const { data: balRow } = await supabase.from("cupido_balances").select("balance").eq("user_id", viewerId).maybeSingle();
+          const nextBal = Number((Number(balRow?.balance ?? 0) + 0.04).toFixed(4));
+          await supabase.from("cupido_balances").upsert({ user_id: viewerId, balance: nextBal } as any, { onConflict: "user_id" });
           if (bonusErr) await supabase.from("profiles").update({ coins: nextCoins, credits_balance: nextCoins, credits: nextCoins, is_verified: true, verification_status: "approved" } as any).eq("id", viewerId);
           bonusGranted = true;
           try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
@@ -289,7 +292,7 @@ function StorePage() {
         try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
       }
 
-      const msg = bonusGranted ? "?Identidad verificada! Insignia Azul activada y +500 monedas (US$0.04) acreditadas." : "?Identidad verificada! Insignia Azul activada.";
+      const msg = bonusGranted ? "¡Identidad verificada! Insignia Azul activada y +500 monedas (US$0.04) acreditadas." : "?Identidad verificada! Insignia Azul activada.";
       try { await supabase.from("notifications").insert({ user_id: viewerId, title: "Identidad verificada", body: msg, type: "system" } as any); } catch {}
       setVerifyStep("done");
       await Promise.all([
@@ -921,7 +924,7 @@ function StorePage() {
                     type="button"
                     disabled={!unlocked || withdraw.isPending}
                     onClick={() => { if (unlocked) setAmount(tier.toFixed(2)); }}
-                    className={`rounded-2xl border px-3 py-2 text-left transition ${
+                    className={`min-w-0 overflow-hidden rounded-2xl border px-2.5 py-2 text-left transition ${
                       unlocked
                         ? "border-[#FFD700]/40 bg-[linear-gradient(135deg,rgba(255,215,0,0.16),rgba(0,0,0,0.25))] text-white hover:border-[#FFD700]/70"
                         : isNext
