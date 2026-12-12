@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function getPaypalAdminClient(): Promise<SupabaseClient<Database>> {
   const { getPaypalServiceClient } = await import("./paypal-admin.server");
-  return getPaypalServiceClient();
+  return getPaypalAdminClient();
 }
 
 type PaypalConfig = {
@@ -496,7 +496,7 @@ export const capturePaypalOrder = createServerFn({ method: "POST" })
 
 
 export const processAutoMicroPayout = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: { withdrawalId: string }) => {
     if (!data?.withdrawalId || typeof data.withdrawalId !== "string") throw new Error("WITHDRAWAL_ID_REQUIRED");
     return { withdrawalId: data.withdrawalId.trim() };
