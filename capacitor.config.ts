@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "com.cupido.leudy.app",
+  appId: "com.cupido.leudy",
   appName: "Cupido Leudy",
   webDir: "dist",
   // Load the published app in Capacitor's WebView so web fixes reach installed APKs on launch.
