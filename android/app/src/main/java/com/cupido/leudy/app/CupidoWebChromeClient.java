@@ -1,4 +1,4 @@
-package com.cupido.leudy;
+package com.cupido.leudy.app;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
