@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getSiteSettings, type PublicSettings } from "./studio.functions";
@@ -92,6 +93,31 @@ export function useAccount() {
       };
     },
   });
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ["account", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", userId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-balance", userId] });
+    };
+    const channel = supabase
+      .channel(`cupido-account-live-${userId}-${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_credits", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "cupido_balances", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}` }, refresh)
+      .subscribe();
+    const onFocus = () => refresh();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, queryClient]);
   return {
     userId,
     isReviewMode,

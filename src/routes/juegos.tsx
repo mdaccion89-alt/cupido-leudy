@@ -83,16 +83,12 @@ function updateLocalCredits(queryClient: ReturnType<typeof useQueryClient>, user
 }
 
 function readableError(error: unknown) {
-  return readableErrorMessage(error, "No se pudo completar la acción. Intenta de nuevo.");
+  const message = readableErrorMessage(error, "No se pudo completar la acción. Intenta de nuevo.");
+  if (message.includes("GAME_DAILY_LIMIT")) return "Llegaste al límite de 20 recompensas por hoy. Vuelve mañana.";
+  if (message.includes("INVALID_REWARD") || message.includes("UNKNOWN_GAME")) return "Ese juego no está disponible ahora. Recarga la página.";
+  if (message.includes("NOT_AUTHENTICATED")) return "Inicia sesión para jugar y ganar monedas.";
+  return message;
 }
-
-const GAME_REWARDS: Record<string, { coins: number; label: string }> = {
-  trivia: { coins: 15, label: "Trivia correcta" },
-  ruleta: { coins: 20, label: "Premio de ruleta" },
-  raspa: { coins: 10, label: "Raspa y gana" },
-  cofre: { coins: 25, label: "Cofre misterioso" },
-  dado: { coins: 15, label: "Dado de la suerte" },
-};
 
 const TRIVIA = [
   { q: "¿Qué moneda se usa en Estados Unidos?", options: ["Peso", "Dólar", "Euro"], answer: 1 },
@@ -193,7 +189,7 @@ function JuegosPage() {
       } else {
         window.localStorage.setItem(key, String(Date.now()));
         const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: "monetag", _coins: MONETAG_REWARD, _label: "Monetag" });
-        if (!claim.error) { setLastReward({ game: "monetag", coins: MONETAG_REWARD }); toast.success(`+${MONETAG_REWARD} monedas por abrir Monetag.`); void refresh(); }
+        if (!claim.error) { setLastReward({ game: "monetag", coins: MONETAG_REWARD }); toast.success(`+${MONETAG_REWARD} monedas (US$${coinsToUsd(MONETAG_REWARD).toFixed(3)}) por abrir Monetag.`); void refresh(); }
         else toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
       }
     } catch { /* best-effort credit */ }
@@ -229,26 +225,20 @@ function JuegosPage() {
 
   const play = async (game: string, payload: Record<string, unknown> = {}): Promise<number | null> => {
     if (!session) { toast.error("Inicia sesión para jugar y ganar monedas."); return null; }
-    const rewardConfig = GAME_REWARDS[game] ?? { coins: 10, label: "Juego" };
     setBusy(game);
     try {
-      let result: { ok?: boolean; reward?: number; coins?: number; balance?: number; already_played?: boolean; played?: boolean; message?: string } | null = null;
-      const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: game, _coins: rewardConfig.coins, _label: rewardConfig.label });
-      if (!claim.error) {
-        const raw = claim.data as any;
-        result = typeof raw === "number" ? { ok: true, reward: raw, coins: raw } : ((raw ?? {}) as any);
-      } else {
-        const isNewGame = game === "cofre" || game === "dado";
-        const fallback = await rpcClient.rpc(isNewGame ? "cupido_play_game_plus" : "cupido_play_game", { _game: game, _payload: payload });
-        if (fallback.error) throw claim.error;
-        result = ((fallback.data ?? {}) as any);
-      }
+      let result: { ok?: boolean; reward?: number; awarded?: number; coins?: number; balance?: number; withdrawable?: number; already_played?: boolean; played?: boolean; message?: string } | null = null;
+      let call = await rpcClient.rpc("cupido_play_game_plus", { _game: game, _payload: payload });
+      if (call.error) call = await rpcClient.rpc("cupido_play_game", { _game: game, _payload: payload });
+      if (call.error) throw call.error;
+      const raw = call.data as any;
+      result = typeof raw === "number" ? { ok: true, reward: raw, coins: raw } : ((raw ?? {}) as any);
       if (result?.already_played || result?.played) { toast.info(result?.message ?? "Ya jugaste en este periodo. Vuelve más tarde."); return null; }
-      const reward = Number(result?.reward ?? result?.coins ?? rewardConfig.coins ?? 0);
+      const reward = Number(result?.reward ?? result?.awarded ?? result?.coins ?? 0);
       setLastReward({ game, coins: reward });
       const nextBalance = typeof result?.balance === "number" ? result.balance : (typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance + reward : null);
       if (typeof nextBalance === "number") updateLocalCredits(queryClient, session.user.id, nextBalance);
-      toast.success(result?.message ?? ("Ganaste " + reward + " monedas."));
+      toast.success(result?.message ?? (reward > 0 ? "Ganaste " + reward + " monedas (US$" + coinsToUsd(reward).toFixed(3) + ")." : "Esta ronda no dio premio. ¡Sigue intentando!"));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["account", session.user.id] }),
         queryClient.invalidateQueries({ queryKey: ["cupido-balance", session.user.id] }),

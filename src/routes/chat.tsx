@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
-import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
 import { GranLigaStar, VerifiedBadge } from "@/components/cupido/verified-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +34,6 @@ import { NotificationBell } from "@/components/cupido/notification-bell";
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
-import { hideFeedBanner, isNativeAds, showFeedBanner } from "@/lib/admob";
 import { notifyUser, SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { blockUser, fetchBlockedUserIds, reportUser } from "@/lib/safety";
 import { playCupidoSound } from "@/lib/cupido-sounds";
@@ -139,7 +137,6 @@ function ChatPage() {
   const { userId: searchUserId } = Route.useSearch();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [adOpen, setAdOpen] = useState(false);
   const [selectedChatGift, setSelectedChatGift] = useState<{ gift: GiftItem; mine: boolean; sender: string; recipient: string } | null>(null);
   const systemInbox = useQuery({
     queryKey: ["cupido-system-inbox", viewerId],
@@ -154,7 +151,6 @@ function ChatPage() {
   });
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(searchUserId));
-  const mobileBannerSuppressed = useRef(false);
   const [text, setText] = useState("");
   const [replyTarget, setReplyTarget] = useState<{ id: string; body: string; sender_id: string } | null>(null);
   const [editingMessage, setEditingMessage] = useState<{ id: string; body: string } | null>(null);
@@ -202,17 +198,6 @@ function ChatPage() {
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
     recorderRef.current = null;
   }, []);
-
-  useEffect(() => {
-    if (!isNativeAds()) return;
-    if (mobileShowChat) {
-      mobileBannerSuppressed.current = true;
-      void hideFeedBanner();
-    } else if (mobileBannerSuppressed.current) {
-      mobileBannerSuppressed.current = false;
-      void showFeedBanner("messages");
-    }
-  }, [mobileShowChat]);
 
   const conversations = useQuery({
     queryKey: ["cupido-conversations", viewerId],
@@ -915,20 +900,13 @@ function ChatPage() {
             ))}
           </nav>
           <Button
-            type="button"
-            disabled={adOpen}
-            onClick={() => {
-              if (!viewerId) {
-                toast.info("Inicia sesión para ganar monedas viendo anuncios.");
-                void navigate({ to: "/auth", search: { ref: "" } });
-                return;
-              }
-              setAdOpen(true);
-            }}
+            asChild
             className="mb-3 h-11 w-full shrink-0 justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-400 text-xs font-extrabold tracking-wide text-amber-950 shadow-md shadow-amber-500/15 hover:from-amber-200 hover:to-yellow-300"
           >
-            {adOpen ? <Loader2 className="size-5 animate-spin" /> : <CoinIcon className="size-5" />}
-            {adOpen ? "Cargando anuncio..." : "GANA MONEDAS GRATIS"}
+            <Link to="/juegos">
+              <CoinIcon className="size-5" />
+              GANA MONEDAS GRATIS
+            </Link>
           </Button>
       </div>
 
@@ -1218,8 +1196,6 @@ function ChatPage() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <AdRewardDialog open={adOpen} onOpenChange={setAdOpen} />
 
       <Dialog open={Boolean(forwardTarget)} onOpenChange={(open) => !open && setForwardTarget(null)}>
         <DialogContent>

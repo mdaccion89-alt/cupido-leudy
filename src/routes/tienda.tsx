@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CreditCard, Gift, Loader2, Play, Sparkles, Wallet } from "lucide-react";
+import { CheckCircle2, CreditCard, Gift, Loader2, LockKeyhole, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { ReferralCard } from "@/components/cupido/referral-card";
 import { DailyReward } from "@/components/cupido/daily-reward";
 import { ReviewModeCard } from "@/components/cupido/review-mode-card";
-import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
 import { GiftGrid } from "@/components/cupido/gift-grid";
 import { PayPalCheckoutButtons } from "@/components/cupido/paypal-checkout-buttons";
 import { PayPalLogo } from "@/components/cupido/paypal-logo";
@@ -22,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PayPalCheckoutScreen } from "@/components/cupido/paypal-checkout-screen";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { useAccount, useSiteSettings } from "@/lib/account";
+import { useAccount } from "@/lib/account";
 import { CREDIT_PACKAGES, WELCOME_WITHDRAWAL_COINS, WELCOME_WITHDRAWAL_USD } from "@/lib/credits";
 import { loadPaypalClientId } from "@/lib/paypal-public";
 import {
@@ -44,7 +43,6 @@ import { capturePaypalOrder } from "@/lib/payments.functions";
 import { readableErrorMessage } from "@/lib/cupido";
 import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { useAndroidBackDismiss } from "@/hooks/use-android-back-dismiss";
-import { areAdsEnabled } from "@/lib/admob";
 
 export const Route = createFileRoute("/tienda")({
   validateSearch: (search: { userId?: string; token?: string }) => search,
@@ -62,8 +60,6 @@ function StorePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const account = useAccount();
-  const siteSettings = useSiteSettings();
-  const [adRewardOpen, setAdRewardOpen] = useState(false);
   const minimumWithdrawal = account.isGranLiga ? GRAN_LIGA_MIN_WITHDRAWAL : MIN_WITHDRAWAL;
   const captureOrder = useServerFn(capturePaypalOrder);
   const capturedRef = useRef<string | null>(null);
@@ -427,13 +423,18 @@ function StorePage() {
     return (
       <main className="flex min-h-[60vh] items-center justify-center px-5">
         <div className="max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
-          <h1 className="font-display text-2xl text-white">Inicia sesión para comprar o regalar</h1>
+          <h1 className="font-display text-2xl text-white">Entra para comprar, regalar y retirar</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Las monedas brillantes se usan en llamadas Hot/Café y en regalos virtuales.
+            Las monedas brillantes se usan en llamadas Hot/Café y en regalos virtuales. Las recompensas verificadas suman a tu saldo retirable.
           </p>
-          <Button asChild className="mt-5">
-            <Link to="/auth" search={{ ref: "" }}>Iniciar sesión</Link>
-          </Button>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <Button asChild className="w-full sm:w-auto">
+              <Link to="/auth" search={{ ref: "" }}>Iniciar sesión</Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full sm:w-auto">
+              <Link to="/auth" search={{ ref: "" }}>Registrarse</Link>
+            </Button>
+          </div>
         </div>
       </main>
     );
@@ -506,16 +507,16 @@ function StorePage() {
         <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/25 bg-gradient-to-r from-amber-400/[0.10] to-pink-500/[0.07] p-4">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-amber-100">Monedas gratis</h2>
-            <p className="mt-1 text-xs text-white/65">{siteSettings.ads_enabled ? "Un video voluntario acredita 15 monedas para regalos. Máximo 5 al día." : "Los anuncios están pausados temporalmente por el administrador."}</p>
+            <p className="mt-1 text-xs text-white/65">Completa ofertas y juegos verificados. Cada 125 monedas suman US$0.01 a tu saldo retirable.</p>
           </div>
           <Button
-            type="button"
-            disabled={!siteSettings.ads_enabled || !areAdsEnabled() || adRewardOpen}
-            onClick={() => setAdRewardOpen(true)}
+            asChild
             className="h-auto min-h-10 w-full whitespace-normal rounded-xl bg-amber-400 px-4 py-2 text-center text-xs font-bold text-amber-950 hover:bg-amber-300 sm:w-auto"
           >
-            {adRewardOpen ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Play className="size-4 shrink-0 fill-current" />}
-            {adRewardOpen ? "Cargando anuncio..." : "Ver anuncio · Reclamar 15 monedas"}
+            <Link to="/juegos">
+              <Sparkles className="size-4 shrink-0" />
+              Ver ofertas y juegos
+            </Link>
           </Button>
         </section>
       )}
@@ -708,7 +709,7 @@ function StorePage() {
               </div>
             </div>
           </div>
-          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Las monedas y los bonos sirven para regalar. Solo el saldo real en dólares se puede retirar.</p>
+            <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Tus recompensas se convierten en saldo retirable: cada 125 monedas suman US$0.01 a tu saldo disponible. Los niveles se desbloquean solos al alcanzar el monto.</p>
           <p className="mb-4 rounded-xl border border-amber-300/20 bg-amber-400/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100" aria-live="polite">
             {withdrawals.isLoading || withdrawals.isError
               ? "La prioridad final se confirma al registrar la solicitud."
@@ -755,7 +756,10 @@ function StorePage() {
                           : "border-white/10 bg-black/20 text-white/40"
                     }`}
                   >
-                    <span className="block text-sm font-bold">US${tier.toFixed(2)}</span>
+                    <span className="flex items-center justify-between text-sm font-bold">
+                      US${tier.toFixed(2)}
+                      {!unlocked && <LockKeyhole className="size-3.5 opacity-70" />}
+                    </span>
                     <span className="block text-[10px] opacity-80">
                       {unlocked ? "Disponible" : `Faltan US$${(tier - withdrawableUsd).toFixed(2)}`}
                     </span>
@@ -889,9 +893,8 @@ function StorePage() {
       </section>}
 
       <p className="mt-6 flex items-center gap-1 text-xs text-muted-foreground">
-        <Gift className="h-3.5 w-3.5" /> Los regalos recibidos se guardan como saldo retirable en tu cuenta.
+        <Gift className="h-3.5 w-3.5" /> Los regalos recibidos y tus recompensas se guardan como saldo retirable en tu cuenta.
       </p>
-      <AdRewardDialog open={adRewardOpen} onOpenChange={setAdRewardOpen} />
     </main>
   );
 }

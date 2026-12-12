@@ -381,7 +381,6 @@ const CUPIDO_USER_REFERENCES: Array<[table: string, column: string]> = [
   ["cupido_user_avatar_frames", "user_id"],
   ["cupido_equipped_avatar_frames", "user_id"],
   ["cupido_system_inbox_messages", "user_id"],
-  ["cupido_admob_reward_sessions", "user_id"],
   ["cupido_login_metadata", "user_id"],
   ["cupido_support_tickets", "user_id"],
   ["cupido_terms_acceptance", "user_id"],

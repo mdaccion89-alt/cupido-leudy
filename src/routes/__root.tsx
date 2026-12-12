@@ -1,4 +1,4 @@
-﻿import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+﻿import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -25,7 +25,6 @@ import { EscudoWidget } from "@/components/cupido/escudo-widget";
 import { WeeklyRankingProvider } from "@/components/cupido/weekly-ranking";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
-import { hideFeedBanner, initializeAdMob, maybeShowInterstitialAd, setAdsEnabled, showFeedBanner } from "@/lib/admob";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { siteSettingsQuery, useSiteSettings } from "@/lib/account";
@@ -201,58 +200,6 @@ function ReferralTracker() {
   return null;
 }
 
-function AdController() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const queryClient = useQueryClient();
-  const settings = useQuery(siteSettingsQuery);
-  const previousPath = useRef<string | null>(null);
-
-  useEffect(() => {
-    void initializeAdMob();
-  }, []);
-
-  useEffect(() => {
-    setAdsEnabled(settings.data?.ads_enabled === true);
-  }, [settings.data?.ads_enabled]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("cupido-admob-site-settings")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "site_settings", filter: "id=eq.1" }, () => {
-        void queryClient.invalidateQueries({ queryKey: siteSettingsQuery.queryKey });
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [queryClient]);
-
-  useEffect(() => {
-    const previous = previousPath.current;
-    previousPath.current = pathname;
-    const placement = pathname === "/chat" || pathname === "/mensajes"
-      ? "messages"
-      : pathname === "/descubrir"
-        ? "discover"
-        : null;
-    if (settings.data?.ads_enabled !== true) void hideFeedBanner();
-    else if (placement) void showFeedBanner(placement);
-    else void hideFeedBanner();
-
-    const canShowBetweenRoutes = (path: string) => !["/directo", "/live", "/tienda", "/retiro", "/chat", "/admin", "/auth"].some((blocked) => path === blocked || path.startsWith(`${blocked}/`));
-    if (previous && previous !== pathname && settings.data?.ads_enabled === true && canShowBetweenRoutes(previous) && canShowBetweenRoutes(pathname)) {
-      void maybeShowInterstitialAd();
-    }
-  }, [pathname, settings.data?.ads_enabled]);
-
-  useEffect(
-    () => () => {
-      void hideFeedBanner();
-    },
-    [],
-  );
-
-  return null;
-}
-
 function GlobalFeedBanner() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const settings = useQuery(siteSettingsQuery);
@@ -413,7 +360,6 @@ function RootComponent() {
         <SystemNotificationSetup />
         <LoginMetadataSetup />
         <SiteBackground />
-        <AdController />
         <ReferralTracker />
         <AndroidBackHandler />
         <div className={`relative flex min-h-[100svh] flex-col overflow-x-hidden ${isDownloadRoute ? "min-h-[100dvh]" : "h-[100dvh]"}`}>

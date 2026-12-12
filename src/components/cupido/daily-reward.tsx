@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
-import { DAILY_REWARDS, DAY_MS, formatCountdown, nextDailyDay } from "@/lib/rewards";
+import { DAILY_REWARDS, DAY_MS, coinsToUsd, formatCountdownClock, nextDailyDay } from "@/lib/rewards";
 import { claimDailyReward } from "@/lib/rewards.functions";
 
 export function DailyReward() {
@@ -48,7 +48,9 @@ export function DailyReward() {
     setClaiming(true);
     try {
       const result = await claimDaily();
-      toast.success(`Día ${result.day}: +${result.awarded} monedas brillantes 🎁`);
+      const earnedUsd = coinsToUsd(result.awarded);
+      const total = result.withdrawable !== null ? ` · saldo retirable US$${result.withdrawable.toFixed(3)}` : "";
+      toast.success(`Día ${result.day}: +${result.awarded} monedas (US$${earnedUsd.toFixed(3)})${total} 🎁`);
       await queryClient.invalidateQueries({ queryKey: ["account", userId] });
       await queryClient.invalidateQueries({ queryKey: ["cupido-balance", userId] });
       await queryClient.invalidateQueries({ queryKey: ["cupido-profile", userId] });
@@ -99,6 +101,7 @@ export function DailyReward() {
               </span>
               <p className="font-display text-xs text-amber-200 sm:text-sm"><Coins className="mr-0.5 inline size-3" />{amount}</p>
               <p className="mt-0.5 whitespace-nowrap">Día {day}</p>
+              <p className="text-[9px] text-white/40">US${coinsToUsd(amount).toFixed(3)}</p>
             </div>
           );
         })}
@@ -106,12 +109,12 @@ export function DailyReward() {
       <div className="mt-3 grid gap-2">
         <Button className="w-full gap-2" disabled={locked} onClick={() => void claim()}>
           {claiming ? <Loader2 className="size-4 animate-spin" /> : serverLocked ? <LockKeyhole className="size-4" /> : <Sparkles className="size-4" />}
-          {claiming ? "Reclamando..." : serverLocked ? `Vuelve en ${formatCountdown(waitingMs)}` : account.loading ? "Cargando..." : claimLabel}
+          {claiming ? "Reclamando..." : serverLocked ? `Vuelve en ${formatCountdownClock(waitingMs)}` : account.loading ? "Cargando..." : claimLabel}
         </Button>
-        <p className="text-center text-[11px] text-white/45">Cuenta regresiva real de 24h. El servidor valida cada reclamo.</p>
+        <p className="text-center text-[11px] text-white/45">Cuenta regresiva real de 24h. El servidor valida cada reclamo y suma el premio a tu saldo retirable.</p>
         <Button asChild variant="outline" className="w-full gap-2 border-amber-200/25">
-          <Link to="/chat" search={{}}>
-            Gana monedas gratis en Mensajes
+          <Link to="/juegos" search={{}}>
+            Gana monedas gratis en Ofertas
           </Link>
         </Button>
       </div>

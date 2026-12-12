@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Heart, Loader2, Play, ShoppingBag, Sparkles } from "lucide-react";
+import { Heart, Loader2, ShoppingBag, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { AdRewardDialog } from "@/components/cupido/ad-reward-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +14,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAccount } from "@/lib/account";
 import { BLUE_LIKE_COST, BLUE_LIKE_RECIPIENT_REWARD } from "@/lib/credits";
-import { AD_REWARD } from "@/lib/rewards";
 
 type BlueLikeButtonProps = {
   targetId: string;
@@ -45,7 +43,6 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [insufficientOpen, setInsufficientOpen] = useState(false);
-  const [adOpen, setAdOpen] = useState(false);
   const [sentLocally, setSentLocally] = useState(false);
 
   const existing = useQuery({
@@ -195,26 +192,15 @@ export function BlueLikeButton({ targetId, postId, label = "Like azul", classNam
               className="h-11 gap-2 border-amber-300/40 bg-amber-300/10 text-amber-100"
               onClick={() => {
                 setInsufficientOpen(false);
-                setAdOpen(true);
+                void navigate({ to: "/juegos" });
               }}
             >
-              <Play className="size-4" /> Ver anuncio y ganar +{AD_REWARD}
+              <Sparkles className="size-4" /> Ganar monedas en ofertas
             </Button>
           </div>
           <p className="pb-4 text-center text-[11px] text-white/50">También hay paquetes de Likes Azules con descuento.</p>
         </DialogContent>
       </Dialog>
-
-      <AdRewardDialog
-        open={adOpen}
-        onOpenChange={(next) => {
-          setAdOpen(next);
-          if (!next) {
-            refreshWallet();
-            void account.refresh();
-          }
-        }}
-      />
     </>
   );
 }

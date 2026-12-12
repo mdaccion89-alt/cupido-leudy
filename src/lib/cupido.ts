@@ -41,10 +41,10 @@ Guardamos los datos de tu cuenta (nombre, correo o teléfono, fecha de nacimient
 Usamos estos datos para crear y administrar tu perfil, mostrar conexiones, mensajes, transmisiones y regalos, procesar recargas y retiros, evitar fraude, atender soporte y cumplir obligaciones legales. No vendemos tus datos personales.
 
 3. Servicios que nos ayudan
-La app se sirve desde Render; la base de datos, archivos y autenticación están en Supabase. Los pagos se procesan con PayPal; Cupido Leudy nunca recibe ni almacena los datos completos de tu tarjeta. Los anuncios los entrega Google AdMob. El ingreso con Google o Apple usa sus respectivos servicios de autenticación.
+La app se sirve desde Render; la base de datos, archivos y autenticación están en Supabase. Los pagos se procesan con PayPal; Cupido Leudy nunca recibe ni almacena los datos completos de tu tarjeta. Las ofertas y anuncios recompensados los entregan redes asociadas (Monetag, CPAlead, TheoremReach y CPX Research). El ingreso con Google o Apple usa sus respectivos servicios de autenticación.
 
-4. Anuncios
-Los anuncios recompensados son opcionales. Puedes ver hasta 5 al día y cada anuncio completado acredita 15 monedas brillantes que solo sirven para regalos dentro de la app; no son dinero ni aumentan el saldo retirable. Google AdMob puede usar identificadores publicitarios y datos de interacción para seleccionar anuncios según su configuración. No compartimos tus mensajes privados ni fotos con anunciantes.
+4. Ofertas y recompensas
+Las ofertas y anuncios recompensados son opcionales. Puedes completar un número limitado al día y cada recompensa verificada acredita monedas brillantes. Cada 125 monedas suman US$0.01 a tu saldo retirable, además de servir para regalos y llamadas dentro de la app. Las redes asociadas pueden usar identificadores publicitarios y datos de interacción para seleccionar ofertas según su configuración. No compartimos tus mensajes privados ni fotos con anunciantes.
 
 5. Permisos del dispositivo
 Solicitamos cámara, micrófono y acceso a fotos o videos solo cuando tú inicias una acción como subir contenido, grabar una nota de voz o hacer una llamada. Solicitamos notificaciones para avisarte de mensajes y actividad; puedes desactivarlas en los ajustes del sistema. No solicitamos ubicación, contactos ni SMS.
@@ -61,18 +61,18 @@ Cupido Leudy es exclusivo para mayores de 18 años. Verificamos la fecha de naci
 9. Contacto
 Para preguntas sobre privacidad o datos, escribe a ${SUPPORT_EMAIL}.`;
 
-export const ADS_TEXT = `ANUNCIOS Y MONEDAS BRILLANTES — ${BRAND}
+export const ADS_TEXT = `OFERTAS Y MONEDAS BRILLANTES — ${BRAND}
 
-Cupido Leudy muestra anuncios recompensados de Google AdMob de forma voluntaria. Al completar un anuncio recibes 15 monedas brillantes, hasta un máximo de 5 anuncios por día.
+Cupido Leudy muestra ofertas y anuncios recompensados de redes asociadas (Monetag, CPAlead, TheoremReach y CPX Research) de forma voluntaria. Al completar una oferta verificada recibes monedas brillantes.
 
-• Las monedas obtenidas por anuncios sirven para enviar regalos dentro de la app.
-• No son dinero, no se pueden retirar y nunca aumentan el saldo retirable.
-• Si no hay un anuncio de Google disponible, mostramos un anuncio de respaldo de Cupido Leudy; la recompensa se acredita solo después de completarlo.
-• Puedes cerrar el anuncio antes de terminarlo; en ese caso no se acreditan monedas.
-• Los anuncios están separados de tus conversaciones y no leen tus mensajes privados.
-• Google AdMob puede usar identificadores publicitarios y datos de interacción para seleccionar anuncios según su configuración. No vendemos tus datos personales.
+• Cada 125 monedas suman US$0.01 a tu saldo retirable y también sirven para regalos y llamadas dentro de la app.
+• Hay límites diarios de recompensas para proteger la cuenta y evitar abusos.
+• La recompensa se acredita solo después de que la red confirme la oferta completada.
+• Si cierras la oferta antes de terminarla, no se acreditan monedas.
+• Las ofertas están separadas de tus conversaciones y no leen tus mensajes privados.
+• Las redes asociadas pueden usar identificadores publicitarios y datos de interacción para seleccionar ofertas según su configuración. No vendemos tus datos personales.
 
-Si un anuncio falla o no acredita la recompensa, la app muestra un aviso visible para que puedas intentarlo de nuevo. Para ayuda, escribe a ${SUPPORT_EMAIL}.`;
+Si una oferta falla o no acredita la recompensa, la app muestra un aviso visible para que puedas intentarlo de nuevo. Para ayuda, escribe a ${SUPPORT_EMAIL}.`;
 
 export const PERMISSIONS_TEXT = `PERMISOS DE LA APLICACIÓN — ${BRAND}
 
@@ -82,7 +82,7 @@ Cupido Leudy solo pide permisos necesarios para funciones que tú inicias:
 • Micrófono: notas de voz y llamadas en vivo.
 • Modificar audio: reproducir sonidos de la app y de las llamadas.
 • Notificaciones y vibración: avisarte de mensajes, regalos y actividad. Puedes desactivarlas cuando quieras.
-• Internet y estado de red: cargar la app, enviar mensajes y mostrar anuncios.
+• Internet y estado de red: cargar la app, enviar mensajes y mostrar ofertas.
 
 No solicitamos ubicación, contactos, SMS ni acceso a información sensible del dispositivo. Puedes revocar cualquier permiso desde Ajustes del sistema; algunas funciones dejarán de estar disponibles, pero el resto de la app seguirá funcionando. Para dudas, escribe a ${SUPPORT_EMAIL}.`;
 
@@ -119,7 +119,7 @@ type SpendingAccount = {
 export function canSendGift(gift: { credits: number; id?: string }, account: SpendingAccount): boolean {
   if (account.isInfiniteCreditsAdmin === true) return true;
   if (gift.id === "gran-liga-diamond" && !account.isGranLiga) return false;
-  // A first purchase still unlocks welcome credits; before that, only verified AdMob credits can fund a gift.
+  // A first purchase still unlocks welcome credits; before that, only verified reward credits can fund a gift.
   if (account.hasPurchased !== true) return (account.adRewardBalance ?? 0) >= gift.credits;
   return account.balance >= gift.credits;
 }
