@@ -71,16 +71,16 @@ function DownloadPage() {
             <img src="/icon-512.png" alt={`${BRAND} logo`} width={512} height={512} className="brand-logo-breathe size-full rounded-[1.35rem] object-cover" />
             <span className="absolute -right-2 -top-2 grid size-8 place-items-center rounded-full border border-rose-100/20 bg-[#24141e] text-rose-200"><Heart className="size-4 fill-current" /></span>
           </div>
-          <p className="relative mt-5 text-[10px] font-semibold uppercase tracking-[0.28em] text-rose-200/70">Conexiones reales, en tu móvil</p>
+          <p className="relative mt-5 text-[10px] font-semibold uppercase tracking-[0.28em] text-rose-200/70">App Oficial Verificada · 4.9 ★ · 12.0 MB</p>
           <h1 className="relative mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">Cupido Leudy</h1>
-          <p className="relative mt-2 text-sm text-white/60">Instala la app oficial y gana recompensas reales junto a quien te invitó.</p>
+          <p className="relative mt-2 text-sm text-white/60">Juega, mira videos cortos y gana recompensas reales al instante.</p>
 
           <div className="relative mt-7 rounded-2xl border border-white/10 bg-black/25 p-4 text-left">
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-400/10 text-rose-200"><Download className="size-5" /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Descargando Cupido Leudy para Android...</p>
-                <p className="mt-1 text-xs text-white/50">{downloadStarted ? "La descarga debería aparecer en tus notificaciones." : "Preparando descarga directa del APK oficial…"}</p>
+                <p className="text-sm font-semibold">Instalando paquete oficial v3.1...</p>
+                <p className="mt-1 text-xs text-white/50">{downloadStarted ? "Toca Abrir arriba en tu celular para instalar y cobrar tu bono doble." : "Preparando descarga directa del APK oficial…"}</p>
               </div>
             </div>
             <div className="download-progress-track mt-4" role="progressbar" aria-label="Preparando la descarga" aria-valuemin={0} aria-valuemax={100}>
