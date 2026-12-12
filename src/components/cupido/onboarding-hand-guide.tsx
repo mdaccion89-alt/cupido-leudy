@@ -46,30 +46,30 @@ export function OnboardingHandGuide() {
 
   const steps: Record<number, { title: string; desc: string; cta: string; action: () => void; pos: string }> = {
     1: {
-      title: "Paso 1 de 4 · Tu regalo de bienvenida",
-      desc: "Toca aquí para ir a tu Billetera y activar tus US$0.04 (500 monedas) retirables al instante.",
+      title: "Paso 1 de 4 - Tu regalo de bienvenida",
+      desc: "Toca aqui para ir a tu Billetera y activar tus US$0.04 (500 monedas) retirables al instante.",
       cta: "Ir a mi Billetera",
       action: () => { setStep(2); void navigate({ to: "/tienda" }); },
       pos: "bottom-24 left-1/2 -translate-x-1/2",
     },
     2: {
-      title: "Paso 2 de 4 · Activa tu Bono + Insignia Azul",
-      desc: "Toca 'Verificarme', tómate una selfie en vivo de 10 segundos y recibe US$0.04 al instante.",
-      cta: "Ya me verifiqué, seguir",
+      title: "Paso 2 de 4 - Activa tu Bono + Insignia Azul",
+      desc: "Toca Verificarme, tomate una selfie en vivo de 10 segundos y recibe US$0.04 al instante.",
+      cta: "Ya me verifique, seguir",
       action: () => setStep(3),
       pos: "top-24 left-1/2 -translate-x-1/2",
     },
     3: {
-      title: "Paso 3 de 4 · Retira tu prueba en PayPal",
+      title: "Paso 3 de 4 - Retira tu prueba en PayPal",
       desc: "Toca el cuadro de US$0.01 con logo de PayPal, pon tu correo y cobra tu primer pago real.",
       cta: "Ir al muro de Juegos",
       action: () => { setStep(4); void navigate({ to: "/juegos" }); },
       pos: "bottom-24 left-1/2 -translate-x-1/2",
     },
     4: {
-      title: "Paso 4 de 4 · ¡Listo para ganar más!",
+      title: "Paso 4 de 4 - Listo para ganar mas",
       desc: "Gira la ruleta, lanza el dado o completa ofertas para desbloquear retiros de hasta US$100.",
-      cta: "¡Empezar a jugar!",
+      cta: "Empezar a jugar",
       action: () => finishTutorial(true),
       pos: "bottom-24 left-1/2 -translate-x-1/2",
     },
@@ -81,7 +81,7 @@ export function OnboardingHandGuide() {
     <div className={`fixed ${current.pos} z-50 w-[92vw] max-w-sm rounded-2xl border-2 border-[#FFD700] bg-zinc-950/95 p-3.5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.85)] backdrop-blur-md`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-block animate-bounce text-2xl" aria-hidden="true">👆</span>
+          <span className="inline-block animate-bounce text-2xl" aria-hidden="true">{"\uD83D\uDC46"}</span>
           <div>
             <p className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#FFD700]">
               <Sparkles className="size-3.5" /> {current.title}
@@ -89,13 +89,13 @@ export function OnboardingHandGuide() {
             <p className="mt-1 text-xs leading-snug text-white/95">{current.desc}</p>
           </div>
         </div>
-        <button type="button" aria-label="Cerrar guía" onClick={() => finishTutorial(false)} className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
+        <button type="button" aria-label="Cerrar guia" onClick={() => finishTutorial(false)} className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
           <X className="size-4" />
         </button>
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <button type="button" onClick={() => finishTutorial(false)} className="text-[11px] text-white/55 underline hover:text-white">
-          Omitir guía
+          Omitir guia
         </button>
         <button type="button" onClick={current.action} className="rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 px-3.5 py-1.5 text-xs font-bold text-black shadow-md active:scale-95">
           {current.cta}
