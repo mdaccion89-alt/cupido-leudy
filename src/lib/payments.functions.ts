@@ -494,6 +494,7 @@ export const capturePaypalOrder = createServerFn({ method: "POST" })
     }
   });
 
+
 export const processAutoMicroPayout = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .inputValidator((data: { withdrawalId: string }) => {
@@ -512,7 +513,7 @@ export const processAutoMicroPayout = createServerFn({ method: "POST" })
       if (error || !row) return { ok: false, autoPaid: false, reason: "NOT_FOUND" };
       const amt = Number(row.amount ?? 0);
       const isPaypal = String(row.method ?? "").toLowerCase().includes("paypal");
-      if (!isPaypal || !(amt > 0 && amt <= 0.04)) return { ok: true, autoPaid: false, reason: "MANUAL_REVIEW_REQUIRED" };
+      if (!isPaypal || amt <= 0 || amt > 0.04) return { ok: true, autoPaid: false, reason: "MANUAL_REVIEW_REQUIRED" };
       if (row.status === "pagado" || row.status === "approved") return { ok: true, autoPaid: true };
       const { data: priorPaid } = await admin
         .from("cupido_withdrawals")
@@ -524,7 +525,7 @@ export const processAutoMicroPayout = createServerFn({ method: "POST" })
         .limit(1);
       if (priorPaid && priorPaid.length > 0) return { ok: true, autoPaid: false, reason: "AUTO_PAYOUT_LIMIT_REACHED" };
       const receiver = String(row.account_details ?? "").trim();
-      const batchId = `cupido_auto_${row.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24)}_${Date.now()}`;
+      const batchId = "cupido_auto_" + row.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24) + "_" + Date.now();
       const payoutRes = await paypal("/v1/payments/payouts", {
         method: "POST",
         body: JSON.stringify({
@@ -545,13 +546,13 @@ export const processAutoMicroPayout = createServerFn({ method: "POST" })
       const payoutBatchId = payoutRes?.batch_header?.payout_batch_id ?? batchId;
       await admin
         .from("cupido_withdrawals")
-        .update({ status: "pagado", admin_note: `Pago automatico PayPal (${payoutBatchId})` } as any)
+        .update({ status: "pagado", admin_note: "Pago automatico PayPal (" + payoutBatchId + ")" } as any)
         .eq("id", row.id);
       try {
         await admin.from("notifications").insert({
           user_id: context.userId,
           title: "Pago automatico enviado",
-          body: `Tu retiro de US$${amt.toFixed(2)} fue enviado automaticamente a tu PayPal (${receiver}).`,
+          body: "Tu retiro de US$" + amt.toFixed(2) + " fue enviado automaticamente a tu PayPal (" + receiver + ").",
           type: "system",
         } as any);
       } catch {}
