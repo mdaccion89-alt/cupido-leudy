@@ -410,6 +410,13 @@ export const listGallery = createServerFn({ method: "GET" }).handler(
   },
 );
 
+export type SiteBackground = {
+  kind: "color" | "image";
+  value: string;
+  overlay: number;
+  enabled: boolean;
+};
+
 export type PublicSettings = {
   site_title: string;
   site_tagline: string;
@@ -425,6 +432,7 @@ export type PublicSettings = {
   gallery_enabled: boolean;
   ads_enabled: boolean;
   theme_preset: "cafe" | "dark" | "rosa" | "neon";
+  background: SiteBackground;
 };
 
 export const getSiteSettings = createServerFn({ method: "GET" }).handler(
@@ -441,6 +449,7 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(
       const { data: s } = await admin.storage.from("site").createSignedUrl(logo, 60 * 60 * 24);
       logo = s?.signedUrl ?? "";
     }
+    const rawBackground = (data?.custom_sections as { background?: Partial<SiteBackground> } | null)?.background;
     return {
       site_title: data?.site_title ?? "Cupido Leudy ❤️",
       site_tagline: data?.site_tagline ?? SLOGAN,
@@ -458,6 +467,12 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(
       theme_preset: (["cafe", "dark", "rosa", "neon"] as const).includes(data?.theme_preset as "cafe" | "dark" | "rosa" | "neon")
         ? data!.theme_preset as PublicSettings["theme_preset"]
         : "cafe",
+      background: {
+        kind: rawBackground?.kind === "image" ? "image" : "color",
+        value: typeof rawBackground?.value === "string" ? rawBackground.value : "",
+        overlay: Math.min(90, Math.max(0, Number(rawBackground?.overlay ?? 40))),
+        enabled: rawBackground?.enabled === true,
+      },
     };
   },
 );

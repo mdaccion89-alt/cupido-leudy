@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Buffer } from "node:buffer";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { ADMIN_EMAIL, CREDIT_COSTS, creditErrorMessage, isPaidPlan } from "@/lib/credits";
+import { CREDIT_COSTS, creditErrorMessage, isAdminEmail, isPaidPlan } from "@/lib/credits";
 import { sanitizePrompt, titleFromPrompt } from "@/lib/music";
 import {
   falErrorMessage,
@@ -758,7 +758,7 @@ async function expiresAtFor(supabase: Db, userId: string, claims: unknown): Prom
   const rawEmail =
     claims && typeof claims === "object" ? (claims as Record<string, unknown>)["email"] : null;
   const email = typeof rawEmail === "string" ? rawEmail.toLowerCase() : "";
-  if (hasAdminRole || email === ADMIN_EMAIL.toLowerCase()) return null;
+  if (hasAdminRole || isAdminEmail(email)) return null;
   const { data: plan } = await supabase.rpc("effective_plan", { _user_id: userId });
   if (isPaidPlan(plan)) return null;
   return new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();

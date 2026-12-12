@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { hideFeedBanner, initializeAdMob, maybeShowInterstitialAd, setAdsEnabled, showFeedBanner } from "@/lib/admob";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
-import { siteSettingsQuery } from "@/lib/account";
+import { siteSettingsQuery, useSiteSettings } from "@/lib/account";
 import { BRAND, SLOGAN } from "@/lib/cupido";
 import { registerCupidoReferral } from "@/lib/referral.functions";
 import { captureReferralFromUrl, clearStoredReferral, getStoredReferral } from "@/lib/referral";
@@ -412,6 +412,7 @@ function RootComponent() {
         <ThemeSync onThemeChange={setTheme} />
         <SystemNotificationSetup />
         <LoginMetadataSetup />
+        <SiteBackground />
         <AdController />
         <ReferralTracker />
         <AndroidBackHandler />
@@ -512,6 +513,29 @@ function GlobalComposer() {
   );
 }
 
+function SiteBackground() {
+  const settings = useSiteSettings();
+  const background = settings.background;
+  if (!background?.enabled || !background.value) return null;
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+      <div
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{
+          backgroundColor: background.kind === "color" ? background.value : undefined,
+          backgroundImage: background.kind === "image" ? `url("${background.value}")` : undefined,
+        }}
+      />
+      {background.overlay > 0 && (
+        <div
+          className="absolute inset-0"
+          style={{ backgroundColor: `rgba(0,0,0,${Math.min(0.9, background.overlay / 100)})` }}
+        />
+      )}
+    </div>
+  );
+}
+
 function ThemeSync({ onThemeChange }: { onThemeChange: (theme: "dark" | "light") => void }) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
@@ -592,8 +616,13 @@ function LoginMetadataSetup() {
       .then(async (location) => {
         const country = (location.country_code || "").toUpperCase().slice(0, 2);
         if (country) localStorage.setItem("cupido-country-code", country);
-        const { error } = await (supabase as unknown as { rpc: (name: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }> })
-          .rpc("cupido_update_login_metadata", { _country: country, _language: language, _ip: location.ip ?? null });
+        const device = `${navigator.platform || "web"} · ${navigator.userAgent || ""}`.slice(0, 300);
+        const rpc = supabase as unknown as { rpc: (name: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }> };
+        let { error } = await rpc.rpc("cupido_update_login_metadata", { _country: country, _language: language, _ip: location.ip ?? null, _device: device });
+        if (error) {
+          const retry = await rpc.rpc("cupido_update_login_metadata", { _country: country, _language: language, _ip: location.ip ?? null });
+          error = retry.error;
+        }
         if (error) throw error;
         localStorage.setItem(cacheKey, String(Date.now()));
       })

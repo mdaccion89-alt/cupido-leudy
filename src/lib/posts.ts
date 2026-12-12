@@ -2,7 +2,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchBlockedUserIds } from "@/lib/safety";
 import type { MediaFilterId } from "@/lib/media-filters";
 
-export const SUPREME_ADMIN_EMAIL = "leudyfeliz81@gmail.com";
+import { ADMIN_EMAILS } from "./credits";
+
+export const SUPREME_ADMIN_EMAIL = ADMIN_EMAILS[0];
+export const SUPREME_ADMIN_EMAILS = ADMIN_EMAILS;
 
 export type FeedPost = {
   id: string;
@@ -117,7 +120,8 @@ function isMissingVisibilityColumn(error: unknown): boolean {
 }
 
 export function isSupremePost(email?: string | null, isSuperAdmin?: boolean | null): boolean {
-  return Boolean(isSuperAdmin) || email?.toLowerCase() === SUPREME_ADMIN_EMAIL;
+  const value = email?.trim().toLowerCase();
+  return Boolean(isSuperAdmin) || Boolean(value) && (SUPREME_ADMIN_EMAILS as readonly string[]).includes(value!);
 }
 
 export function formatCount(value: number): string {

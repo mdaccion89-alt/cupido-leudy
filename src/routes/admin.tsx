@@ -5,6 +5,7 @@ import { Check, Droplets, Flame, Gem, Loader2, Save, ShieldCheck, Sparkles, Tras
 import { toast } from "sonner";
 import { CupidoAdminPanel } from "@/components/cupido/cupido-admin-panel";
 import { OfferwallAdminCard } from "@/components/cupido/offerwall-admin-card";
+import { LiveBackgroundCard, TasksAdminCard, WithdrawalAuditPanel } from "@/components/cupido/admin-modules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,10 +22,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { useAccount } from "@/lib/account";
+import { useAccount, isSupremeAdminEmail } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
 import { adminDeleteCupidoUser } from "@/lib/admin.functions";
-import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
+import { isSupremePost } from "@/lib/posts";
 import { compressImageFile, safeExtension, uploadPublicImage } from "@/lib/storage";
 import type { BrandEffect } from "@/lib/app-logo";
 
@@ -191,7 +192,7 @@ export const Route = createFileRoute("/admin")({
 function AdminPage() {
   const { loading } = useAccount();
   const { session, loading: authLoading } = useAuth();
-  const isAdmin = session?.user.email?.trim().toLowerCase() === SUPREME_ADMIN_EMAIL;
+  const isAdmin = isSupremeAdminEmail(session?.user.email);
   if (loading || authLoading)
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
@@ -558,13 +559,14 @@ function AdminDashboard() {
       </section>
 
       <Tabs defaultValue="cupido">
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
-          <TabsTrigger value="cupido">Cupido</TabsTrigger>
-          <TabsTrigger value="identidad">Identidad</TabsTrigger>
-          <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
-          <TabsTrigger value="monedas">Monedas</TabsTrigger>
-          <TabsTrigger value="revisiones">Revisiones</TabsTrigger>
-          <TabsTrigger value="oferta">Oferta</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-7">
+              <TabsTrigger value="cupido">Cupido</TabsTrigger>
+              <TabsTrigger value="identidad">Identidad</TabsTrigger>
+              <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
+              <TabsTrigger value="monedas">Monedas</TabsTrigger>
+              <TabsTrigger value="revisiones">Revisiones</TabsTrigger>
+              <TabsTrigger value="oferta">Oferta</TabsTrigger>
+              <TabsTrigger value="auditoria">Auditoría</TabsTrigger>
         </TabsList>
 
         <TabsContent value="cupido" className="mt-6">
@@ -720,6 +722,9 @@ function AdminDashboard() {
               identidad
             </Button>
           </section>
+          <div className="mt-6">
+            <LiveBackgroundCard />
+          </div>
         </TabsContent>
 
         <TabsContent value="usuarios" className="mt-6">
@@ -927,7 +932,7 @@ function AdminDashboard() {
                   <p className="truncate text-sm font-semibold text-white">{user.display_name}</p>
                   <p className="break-all text-xs text-muted-foreground">{user.email ?? "Sin correo"}</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-amber-400/[0.08] p-2"><p className="text-[10px] text-amber-100/70">Monedas</p><p className="text-sm font-bold text-amber-100">{user.email?.toLowerCase() === SUPREME_ADMIN_EMAIL ? "∞" : user.coins.toLocaleString("es")}</p></div>
+                    <div className="rounded-xl bg-amber-400/[0.08] p-2"><p className="text-[10px] text-amber-100/70">Monedas</p><p className="text-sm font-bold text-amber-100">{isSupremePost(user.email) ? "∞" : user.coins.toLocaleString("es")}</p></div>
                     <div className="rounded-xl bg-emerald-400/[0.08] p-2"><p className="text-[10px] text-emerald-100/70">Retirable</p><p className="text-sm font-bold text-emerald-100">US${user.withdrawable_balance.toFixed(2)}</p></div>
                   </div>
                   <p className={`mt-2 text-[11px] ${user.has_purchased ? "text-sky-200" : "text-zinc-400"}`}>{user.has_purchased ? "Compra real confirmada" : "Sin compra real"}</p>
@@ -1015,6 +1020,11 @@ function AdminDashboard() {
 
         <TabsContent value="oferta" className="mt-6">
           <OfferwallAdminCard />
+          <TasksAdminCard />
+        </TabsContent>
+
+        <TabsContent value="auditoria" className="mt-6">
+          <WithdrawalAuditPanel />
         </TabsContent>
 
       </Tabs>

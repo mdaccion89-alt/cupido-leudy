@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { ADMIN_EMAIL } from "./credits";
+import { isAdminEmail } from "./credits";
 import { getAdminClient } from "./server-helpers";
 import { getSupabaseServiceClient } from "./paypal-admin.server";
 
@@ -14,11 +14,11 @@ type AdminContext = {
 };
 
 function assertAdmin({ claims }: AdminContext) {
-  if (claims?.email?.trim().toLowerCase() !== ADMIN_EMAIL) throw new Error("Forbidden");
+  if (!isAdminEmail(claims?.email)) throw new Error("Forbidden");
 }
 
 function assertSupremeAdmin({ claims }: AdminContext) {
-  if (claims?.email?.trim().toLowerCase() !== ADMIN_EMAIL) throw new Error("Forbidden");
+  if (!isAdminEmail(claims?.email)) throw new Error("Forbidden");
 }
 
 async function readAdminQuery<T>(
@@ -481,7 +481,7 @@ export const adminDeleteCupidoUser = createServerFn({ method: "POST" })
     return { userId };
   })
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
-    if (context.claims?.email?.trim().toLowerCase() !== ADMIN_EMAIL) {
+    if (!isAdminEmail(context.claims?.email)) {
       throw new Error("Solo el Administrador Oficial puede eliminar cuentas.");
     }
     if (data.userId === context.userId) {

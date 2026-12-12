@@ -52,6 +52,9 @@ export const Route = createFileRoute("/tienda")({
   component: StorePage,
 });
 
+const WITHDRAWAL_TIERS_USD = [0.2, 0.5, 1, 5, 25, 50, 100] as const;
+const TEST_WITHDRAWAL_USD = 0.01;
+
 function StorePage() {
   const { session, loading: authLoading } = useAuth();
   const viewerId = session?.user.id ?? null;
@@ -143,11 +146,19 @@ function StorePage() {
         .select("*")
         .eq("user_id", viewerId!)
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(50);
       if (error) throw error;
       return data ?? [];
     },
   });
+  const withdrawalRows = withdrawals.data ?? [];
+  const testWithdrawalUsed = withdrawalRows.some((item) => Number(item.amount) <= TEST_WITHDRAWAL_USD);
+  const paidUsd = withdrawalRows
+    .filter((item) => item.status === "pagado" || item.status === "approved")
+    .reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+  const pendingUsd = withdrawalRows
+    .filter((item) => item.status !== "pagado" && item.status !== "approved" && item.status !== "rejected")
+    .reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
 
   const welcomeStatus = useQuery({
     queryKey: ["cupido-welcome-withdrawal", viewerId],
@@ -318,6 +329,7 @@ function StorePage() {
   const withdraw = useMutation({
     mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
       const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
+      if (value <= TEST_WITHDRAWAL_USD && testWithdrawalUsed) throw new Error("TEST_WITHDRAWAL_ALREADY_USED");
       let destination = accountDetails.trim();
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
         throw new Error(method.toLowerCase().includes("payoneer")
@@ -402,6 +414,7 @@ function StorePage() {
       else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
+      else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
       else toast.error(message);
     },
   });
@@ -426,11 +439,11 @@ function StorePage() {
     );
   }
 
-  const withdrawCoins = Math.max(0, Math.round((wallet.data ?? 0) * 12500));
-  const minWithdrawCoins = Math.max(1, Math.round(minimumWithdrawal * 12500));
-  const withdrawProgress = Math.min(100, (withdrawCoins / minWithdrawCoins) * 100);
-  const coinsRemaining = Math.max(0, minWithdrawCoins - withdrawCoins);
-  const goalReached = withdrawCoins >= minWithdrawCoins;
+  const withdrawableUsd = wallet.data ?? 0;
+  const withdrawCoins = Math.max(0, Math.round(withdrawableUsd * 12500));
+  const nextTier = WITHDRAWAL_TIERS_USD.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
+  const unlockedTiers = WITHDRAWAL_TIERS_USD.filter((tier) => tier <= withdrawableUsd + 1e-9).length;
+  const tierProgress = nextTier ? Math.min(100, (withdrawableUsd / nextTier) * 100) : 100;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
@@ -665,20 +678,34 @@ function StorePage() {
           <div className="mb-4 rounded-2xl border border-[#FFD700]/30 bg-[linear-gradient(135deg,rgba(255,215,0,0.12),rgba(0,0,0,0.2))] px-4 py-3 shadow-[0_0_28px_rgba(255,215,0,0.18)]">
             <p className="text-xs uppercase tracking-wide text-amber-200/80">Saldo retirable</p>
             <p className="mt-2 font-display text-4xl text-white">
-              US${(wallet.data ?? 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              US${withdrawableUsd.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
             <p className="mt-1 text-xs text-amber-100/80">
-              {withdrawCoins.toLocaleString("es")} / {minWithdrawCoins.toLocaleString("es")} monedas para el mínimo
+              {withdrawCoins.toLocaleString("es")} monedas brillantes · {unlockedTiers}/{WITHDRAWAL_TIERS_USD.length} niveles desbloqueados
             </p>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/40 ring-1 ring-[#FFD700]/30">
               <div
                 className="h-full rounded-full bg-[linear-gradient(90deg,#b8860b_0%,#FFD700_55%,#fff3b0_100%)] shadow-[0_0_12px_rgba(255,215,0,0.85)] transition-[width] duration-500 ease-out"
-                style={{ width: `${withdrawProgress}%` }}
+                style={{ width: `${tierProgress}%` }}
               />
             </div>
             <div className="mt-1 flex items-center justify-between text-[11px] text-amber-100/70">
-              <span>{goalReached ? "✓ Meta de retiro alcanzada" : `Faltan ${coinsRemaining.toLocaleString("es")} monedas`}</span>
-              <span>{Math.round(withdrawProgress)}% · Mín. US${minimumWithdrawal.toFixed(2)}</span>
+              <span>{nextTier ? `Faltan US$${(nextTier - withdrawableUsd).toFixed(2)} para el nivel US$${nextTier.toFixed(2)}` : "Nivel máximo desbloqueado"}</span>
+              <span>{Math.round(tierProgress)}%</span>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-black/25 p-2">
+                <p className="text-[10px] uppercase tracking-wide text-amber-200/70">Disponible</p>
+                <p className="text-sm font-bold text-white">US${withdrawableUsd.toFixed(2)}</p>
+              </div>
+              <div className="rounded-xl bg-black/25 p-2">
+                <p className="text-[10px] uppercase tracking-wide text-amber-200/70">Pendiente</p>
+                <p className="text-sm font-bold text-white">US${pendingUsd.toFixed(2)}</p>
+              </div>
+              <div className="rounded-xl bg-black/25 p-2">
+                <p className="text-[10px] uppercase tracking-wide text-amber-200/70">Pagado</p>
+                <p className="text-sm font-bold text-white">US${paidUsd.toFixed(2)}</p>
+              </div>
             </div>
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Las monedas y los bonos sirven para regalar. Solo el saldo real en dólares se puede retirar.</p>
@@ -687,6 +714,56 @@ function StorePage() {
               ? "La prioridad final se confirma al registrar la solicitud."
               : withdrawalPriorityLabel(withdrawalPriority)}
           </p>
+          <div className={`mb-4 rounded-2xl border p-3 ${testWithdrawalUsed ? "border-white/10 bg-black/20" : "border-emerald-400/40 bg-emerald-500/10"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-white">Retiro instantáneo de prueba</p>
+                <p className="text-[11px] text-white/60">US$0.01 · 125 monedas · 1 uso único por cuenta</p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="gap-2"
+                disabled={testWithdrawalUsed || withdraw.isPending || withdrawableUsd < TEST_WITHDRAWAL_USD}
+                onClick={() => withdraw.mutate({ instant: true, amountOverride: TEST_WITHDRAWAL_USD })}
+              >
+                {withdraw.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
+                {testWithdrawalUsed ? "Ya usado" : "Probar retiro"}
+              </Button>
+            </div>
+          </div>
+          <div className="mb-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-semibold text-white/80">Niveles de retiro</p>
+              <p className="text-[11px] text-amber-100/70">{unlockedTiers}/{WITHDRAWAL_TIERS_USD.length} desbloqueados</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {WITHDRAWAL_TIERS_USD.map((tier) => {
+                const unlocked = withdrawableUsd + 1e-9 >= tier;
+                const isNext = nextTier === tier;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    disabled={!unlocked || withdraw.isPending}
+                    onClick={() => setAmount(tier.toFixed(2))}
+                    className={`rounded-2xl border px-3 py-2 text-left transition ${
+                      unlocked
+                        ? "border-[#FFD700]/40 bg-[linear-gradient(135deg,rgba(255,215,0,0.16),rgba(0,0,0,0.25))] text-white hover:border-[#FFD700]/70"
+                        : isNext
+                          ? "border-amber-300/20 bg-white/[0.03] text-white/50"
+                          : "border-white/10 bg-black/20 text-white/40"
+                    }`}
+                  >
+                    <span className="block text-sm font-bold">US${tier.toFixed(2)}</span>
+                    <span className="block text-[10px] opacity-80">
+                      {unlocked ? "Disponible" : `Faltan US$${(tier - withdrawableUsd).toFixed(2)}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Monto (USD)</Label>
@@ -768,8 +845,8 @@ function StorePage() {
             )}
           </div>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Button className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ instant: true, amountOverride: minimumWithdrawal })}>
-              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Retirar US${minimumWithdrawal} al instante
+            <Button className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ instant: true, amountOverride: Number(amount) })}>
+              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Retirar US${(Number.isFinite(Number(amount)) ? Number(amount) : minimumWithdrawal).toFixed(2)} al instante
             </Button>
             <Button variant="outline" className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({})}>
               {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro

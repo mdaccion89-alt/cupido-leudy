@@ -4,11 +4,10 @@ import { getSiteSettings, type PublicSettings } from "./studio.functions";
 import { useAuth } from "./auth-context";
 import { SLOGAN } from "./cupido";
 import { REVIEW_MODE_CREDITS, isPlayStoreReviewMode } from "./review-mode";
-
-const IMMEDIATE_ADMIN_EMAIL = "leudyfeliz81@gmail.com";
+import { isAdminEmail } from "./credits";
 
 export function isSupremeAdminEmail(email?: string | null): boolean {
-  return email?.toLowerCase() === IMMEDIATE_ADMIN_EMAIL;
+  return isAdminEmail(email);
 }
 
 export const OFFICIAL_FOLLOWER_BONUS = 40_000;
@@ -26,7 +25,7 @@ export function useAccount() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const userId = session?.user.id ?? null;
-  const isImmediateAdmin = session?.user.email?.toLowerCase() === IMMEDIATE_ADMIN_EMAIL;
+  const isImmediateAdmin = isAdminEmail(session?.user.email);
   const isReviewMode = isPlayStoreReviewMode(session?.user.email);
   const query = useQuery({
     queryKey: ["account", userId],
@@ -135,6 +134,7 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   gallery_enabled: true,
   ads_enabled: true,
   theme_preset: "cafe",
+  background: { kind: "color", value: "", overlay: 40, enabled: false },
 };
 
 export const siteSettingsQuery = {

@@ -69,7 +69,13 @@ export function isVerifiedCreator(_followers: number, _isPremium: boolean): bool
   return false;
 }
 
-export const ADMIN_EMAIL = "leudyfeliz81@gmail.com";
+export const ADMIN_EMAILS = ["leudyfeliz81@gmail.com", "goldcash979@gmail.com"] as const;
+export const ADMIN_EMAIL = ADMIN_EMAILS[0];
+
+export function isAdminEmail(email?: string | null): boolean {
+  const value = email?.trim().toLowerCase();
+  return Boolean(value) && (ADMIN_EMAILS as readonly string[]).includes(value!);
+}
 
 /** Turns database credit errors into Spanish messages. */
 export function creditErrorMessage(err: unknown): string {

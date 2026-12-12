@@ -27,6 +27,7 @@ const offerwallDb = supabase as unknown as { from: (table: string) => any };
 
 type OfferwallCompletion = { id?: string | number | null; provider?: string | null; campaign_name?: string | null; coins?: number | string | null; payout?: number | string | null; status?: string | null; created_at?: string | null; };
 type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
+type CupidoTask = { id: string; label: string; reward: number; url: string; description: string; enabled: boolean };
 
 const DEFAULT_CPALEAD_URL = "https://www.fastrsrvr.com/wall/j5weW47Y";
 const WHEEL_SEGMENTS = [5, 10, 15, 20, 30, 50];
@@ -49,6 +50,24 @@ function readOfferwallLinks(sections: unknown): OfferwallLinks {
   const value = base && typeof base === "object" && !Array.isArray(base) ? (base as Record<string, unknown>) : {};
   const cpaleadUrl = typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim() ? value.cpaleadUrl.trim() : DEFAULT_CPALEAD_URL;
   return { cpaleadUrl, cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "" };
+}
+
+function readTasks(sections: unknown): CupidoTask[] {
+  const raw = sections && typeof sections === "object" && !Array.isArray(sections)
+    ? (sections as Record<string, unknown>).tasks
+    : undefined;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
+    .map((item, index) => ({
+      id: typeof item.id === "string" && item.id ? item.id : `task-${index + 1}`,
+      label: typeof item.label === "string" ? item.label.trim() : "",
+      reward: Number(item.reward ?? 0),
+      url: typeof item.url === "string" ? item.url.trim() : "",
+      description: typeof item.description === "string" ? item.description : "",
+      enabled: item.enabled !== false,
+    }))
+    .filter((task) => task.enabled && task.label);
 }
 
 function withSubId(url: string, userId: string) {
@@ -105,6 +124,16 @@ function JuegosPage() {
       const { data, error } = await offerwallDb.from("site_settings").select("custom_sections").eq("id", 1).maybeSingle();
       if (error) throw error;
       return readOfferwallLinks((data as { custom_sections?: unknown } | null)?.custom_sections);
+    },
+    staleTime: 60_000,
+  });
+
+  const adminTasks = useQuery({
+    queryKey: ["site-settings", "tasks"],
+    queryFn: async () => {
+      const { data, error } = await offerwallDb.from("site_settings").select("custom_sections").eq("id", 1).maybeSingle();
+      if (error) throw error;
+      return readTasks((data as { custom_sections?: unknown } | null)?.custom_sections);
     },
     staleTime: 60_000,
   });
@@ -390,6 +419,34 @@ function JuegosPage() {
             </div>
           </button>
         </div>
+
+        {(adminTasks.data?.length ?? 0) > 0 && (
+          <div className="mt-4 space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200/90">Tareas activas de la administración</p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {(adminTasks.data ?? []).map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => {
+                    if (!task.url) return;
+                    if (/^https?:\/\//i.test(task.url)) void openOfferwall(task.url);
+                    else window.location.assign(task.url);
+                  }}
+                  className="group flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-3 text-left transition hover:-translate-y-0.5 hover:border-amber-300/40"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-white">{task.label}</span>
+                    {task.description && <span className="mt-0.5 block text-xs text-white/55">{task.description}</span>}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-bold text-amber-100">
+                    +{task.reward.toLocaleString("es")}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-3">
           <p className="mr-auto text-xs text-white/60">¿Ya completaste una tarea? El saldo se acredita automático.</p>
