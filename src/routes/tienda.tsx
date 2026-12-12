@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { ReferralCard } from "@/components/cupido/referral-card";
 import { DailyReward } from "@/components/cupido/daily-reward";
+import { CreatorWalletPanel } from "@/components/cupido/creator-wallet";
 import { ReviewModeCard } from "@/components/cupido/review-mode-card";
 import { GiftGrid } from "@/components/cupido/gift-grid";
 import { PayPalCheckoutButtons } from "@/components/cupido/paypal-checkout-buttons";
@@ -892,8 +893,10 @@ function StorePage() {
         </div>
       </section>}
 
+      <CreatorWalletPanel />
+
       <p className="mt-6 flex items-center gap-1 text-xs text-muted-foreground">
-        <Gift className="h-3.5 w-3.5" /> Los regalos recibidos y tus recompensas se guardan como saldo retirable en tu cuenta.
+        <Gift className="h-3.5 w-3.5" /> Juegos & Encuestas y Billetera Creador tienen saldos y retiros independientes.
       </p>
     </main>
   );

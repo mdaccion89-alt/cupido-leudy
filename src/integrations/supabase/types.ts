@@ -844,6 +844,39 @@ export type Database = {
       Update: { balance?: number; updated_at?: string; user_id?: string };
       Relationships: [];
     };
+    cupido_creator_balances: {
+      Row: { balance: number; updated_at: string; user_id: string };
+      Insert: { balance?: number; updated_at?: string; user_id: string };
+      Update: { balance?: number; updated_at?: string; user_id?: string };
+      Relationships: [];
+    };
+    cupido_creator_earnings_log: {
+      Row: {
+        amount_usd: number;
+        created_at: string;
+        id: string;
+        reason: string;
+        source_key: string | null;
+        user_id: string;
+      };
+      Insert: {
+        amount_usd: number;
+        created_at?: string;
+        id?: string;
+        reason: string;
+        source_key?: string | null;
+        user_id: string;
+      };
+      Update: {
+        amount_usd?: number;
+        created_at?: string;
+        id?: string;
+        reason?: string;
+        source_key?: string | null;
+        user_id?: string;
+      };
+      Relationships: [];
+    };
     cupido_calls: {
       Row: {
         callee_id: string;
@@ -1433,6 +1466,7 @@ export type Database = {
         reviewed_at: string | null;
         status: string;
         user_id: string;
+        wallet_type: string;
       };
       Insert: {
         account_details: string;
@@ -1447,6 +1481,7 @@ export type Database = {
         reviewed_at?: string | null;
         status?: string;
         user_id: string;
+        wallet_type?: string;
       };
       Update: {
         account_details?: string;
@@ -1461,6 +1496,7 @@ export type Database = {
         reviewed_at?: string | null;
         status?: string;
         user_id?: string;
+        wallet_type?: string;
       };
       Relationships: [];
     };
@@ -1633,6 +1669,15 @@ export type Database = {
       }[];
     };
     cupido_claim_welcome_withdrawal: { Args: { _paypal_email: string }; Returns: string };
+    cupido_request_creator_withdrawal: {
+      Args: {
+        _account_details: string;
+        _amount: number;
+        _country_code: string;
+        _method: string;
+      };
+      Returns: string;
+    };
     cupido_send_blue_like: { Args: { _post?: string | null; _target: string }; Returns: number };
     cupido_send_gift: {
       Args: { _cash_value: number; _credits: number; _gift_id: string; _receiver: string };

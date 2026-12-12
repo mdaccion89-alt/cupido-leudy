@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image, Loader2, Plus, Save, Search, Trash2, Upload } from "lucide-react";
+import { Image, Loader2, Plus, Save, Search, Trash2, Type, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -501,6 +501,246 @@ export function TasksAdminCard() {
       </div>
       <Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>
         {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Guardar tareas
+      </Button>
+    </section>
+  );
+}
+
+export const GOOGLE_FONTS = [
+  "Inter", "Poppins", "Montserrat", "Roboto", "Open Sans", "Lato", "Oswald",
+  "Raleway", "Nunito", "Playfair Display", "Merriweather", "Rubik", "Work Sans",
+  "Quicksand", "Bebas Neue", "Anton", "Lobster", "Pacifico", "Orbitron",
+  "Rajdhani", "Exo 2", "Space Grotesk", "Syne", "Plus Jakarta Sans", "DM Sans",
+  "Manrope", "Outfit", "Sora", "Urbanist", "Lexend", "Figtree", "Chakra Petch",
+  "Audiowide", "Press Start 2P", "Permanent Marker", "Caveat", "Dancing Script",
+  "Great Vibes", "Cinzel", "Cormorant Garamond", "Libre Baskerville",
+  "DM Serif Display", "Abril Fatface", "Righteous", "Fredoka", "Comfortaa",
+  "Varela Round", "Kanit", "Titillium Web", "Barlow", "Mulish", "Karla",
+  "Josefin Sans", "Arvo", "Bitter", "Crimson Text",
+] as const;
+
+type Appearance = { fontFamily: string; fontScale: number };
+const DEFAULT_APPEARANCE: Appearance = { fontFamily: "Figtree", fontScale: 100 };
+
+export function AppearanceAdminCard() {
+  const queryClient = useQueryClient();
+  const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
+
+  const loaded = useQuery({
+    queryKey: ["cupido-admin", "appearance"],
+    queryFn: async () => {
+      const sections = await readCustomSections();
+      const raw = sections.appearance as Partial<Appearance> | undefined;
+      const requested = typeof raw?.fontFamily === "string" && raw.fontFamily.trim() ? raw.fontFamily.trim() : "Figtree";
+      const fontFamily = (GOOGLE_FONTS as readonly string[]).includes(requested) ? requested : "Figtree";
+      return {
+        fontFamily,
+        fontScale: Math.min(130, Math.max(85, Number(raw?.fontScale ?? 100))),
+      } satisfies Appearance;
+    },
+  });
+
+  useEffect(() => {
+    if (loaded.data) setAppearance(loaded.data);
+  }, [loaded.data]);
+
+  const save = useMutation({
+    mutationFn: () => writeCustomSections({ appearance }),
+    onSuccess: () => {
+      toast.success("Tipografia actualizada para toda la app.");
+      void queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-admin", "appearance"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo guardar la tipografia."),
+  });
+
+  return (
+    <section className="panel grain mt-6 space-y-4 p-6">
+      <div className="flex items-center gap-2">
+        <Type className="size-5 text-fuchsia-300" />
+        <div>
+          <h2 className="font-semibold">Tipografia global</h2>
+          <p className="text-xs text-muted-foreground">Fuente y tamano base para toda la aplicacion.</p>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label>Fuente</Label>
+          <select
+            value={appearance.fontFamily}
+            onChange={(event) => setAppearance((current) => ({ ...current, fontFamily: event.target.value }))}
+            className="h-10 w-full rounded-md border border-white/10 bg-black/40 px-3 text-sm text-white outline-none focus:border-fuchsia-300/50"
+          >
+            {GOOGLE_FONTS.map((font) => <option key={font} value={font}>{font}</option>)}
+          </select>
+        </div>
+        <div className="space-y-2">
+          <Label>Tamano base ({appearance.fontScale}%)</Label>
+          <input
+            type="range"
+            min={85}
+            max={130}
+            step={1}
+            value={appearance.fontScale}
+            onChange={(event) => setAppearance((current) => ({ ...current, fontScale: Number(event.target.value) }))}
+            className="w-full"
+          />
+          <p className="text-xs text-muted-foreground">100% = 16 px. Se aplica a toda la interfaz.</p>
+        </div>
+      </div>
+      <div
+        className="rounded-2xl border border-white/10 bg-black/30 p-5 text-white"
+        style={{
+          fontFamily: `"${appearance.fontFamily}", sans-serif`,
+          fontSize: `${(1.6 * appearance.fontScale / 100).toFixed(2)}rem`,
+        }}
+      >
+        Cupido Leudy
+        <p className="mt-1 opacity-70" style={{ fontSize: `${(0.9 * appearance.fontScale / 100).toFixed(2)}rem` }}>
+          Asi se vera el texto en la app con {appearance.fontFamily}.
+        </p>
+      </div>
+      <Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>
+        {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Guardar tipografia
+      </Button>
+    </section>
+  );
+}
+
+type ProviderBrand = { name: string; description: string; logoUrl: string; enabled: boolean };
+const PROVIDER_FIELDS = ["cpalead", "theoremreach", "cpx", "monetag"] as const;
+
+const DEFAULT_PROVIDER_BRANDS: Record<string, ProviderBrand> = {
+  cpalead: { name: "CPAlead", description: "Apps, misiones y ofertas rapidas con pago directo a tu billetera.", logoUrl: "", enabled: true },
+  theoremreach: { name: "TheoremReach", description: "Encuestas de marcas reales. Responde y gana por cada estudio.", logoUrl: "", enabled: true },
+  cpx: { name: "CPX Research", description: "Encuestas premium de alta calidad. Se activa al aprobar la app.", logoUrl: "", enabled: true },
+  monetag: { name: "Monetag", description: "Abre el patrocinador y recibe bono instantaneo por visita valida.", logoUrl: "", enabled: true },
+};
+
+export function ProviderBrandingAdminCard() {
+  const queryClient = useQueryClient();
+  const [brands, setBrands] = useState<Record<string, ProviderBrand>>(DEFAULT_PROVIDER_BRANDS);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const loaded = useQuery({
+    queryKey: ["cupido-admin", "provider-branding"],
+    queryFn: async () => {
+      const sections = await readCustomSections();
+      const raw = sections.providerBranding as Record<string, Partial<ProviderBrand>> | undefined;
+      const merged: Record<string, ProviderBrand> = { ...DEFAULT_PROVIDER_BRANDS };
+      for (const key of PROVIDER_FIELDS) {
+        const value = raw?.[key];
+        if (!value || typeof value !== "object") continue;
+        merged[key] = {
+          name: typeof value.name === "string" && value.name.trim() ? value.name.trim() : DEFAULT_PROVIDER_BRANDS[key].name,
+          description: typeof value.description === "string" ? value.description : DEFAULT_PROVIDER_BRANDS[key].description,
+          logoUrl: typeof value.logoUrl === "string" ? value.logoUrl : "",
+          enabled: value.enabled !== false,
+        };
+      }
+      return merged;
+    },
+  });
+
+  useEffect(() => {
+    if (loaded.data) setBrands(loaded.data);
+  }, [loaded.data]);
+
+  const save = useMutation({
+    mutationFn: () => writeCustomSections({ providerBranding: brands }),
+    onSuccess: () => {
+      toast.success("Logos de proveedores actualizados.");
+      void queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-admin", "provider-branding"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudieron guardar los logos."),
+  });
+
+  const update = (key: string, patch: Partial<ProviderBrand>) => {
+    setBrands((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
+  };
+
+  const upload = async (key: string, file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecciona un archivo de imagen.");
+      return;
+    }
+    setUploading(key);
+    try {
+      const { data: authData } = await adminDb.auth.getUser();
+      if (!authData.user) throw new Error("Inicia sesion para subir la imagen.");
+      const compressed = await compressImageFile(file);
+      const extension = safeExtension(compressed.name, "png");
+      const { url } = await uploadPublicImage(authData.user.id, compressed, "provider-logo", extension);
+      update(key, { logoUrl: url });
+      toast.success("Logo subido. Guarda para publicarlo.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo subir el logo.");
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  return (
+    <section className="panel grain mt-6 space-y-4 p-6">
+      <div className="flex items-center gap-2">
+        <Image className="size-5 text-fuchsia-300" />
+        <div>
+          <h2 className="font-semibold">Logos y textos de proveedores</h2>
+          <p className="text-xs text-muted-foreground">Personaliza las tarjetas de CPAlead, TheoremReach, CPX y Monetag.</p>
+        </div>
+      </div>
+      <div className="space-y-3">
+        {PROVIDER_FIELDS.map((key) => {
+          const brand = brands[key];
+          return (
+            <article key={key} className="space-y-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-fuchsia-200/90">{key}</p>
+                <Button type="button" size="sm" variant={brand.enabled ? "hero" : "outline"} onClick={() => update(key, { enabled: !brand.enabled })}>
+                  {brand.enabled ? "Visible" : "Oculto"}
+                </Button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Nombre</Label>
+                  <Input value={brand.name} onChange={(event) => update(key, { name: event.target.value })} maxLength={60} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Logo</Label>
+                  <div className="flex gap-2">
+                    <Input value={brand.logoUrl} onChange={(event) => update(key, { logoUrl: event.target.value })} placeholder="https://…" />
+                    <Button type="button" size="icon" variant="glass" disabled={uploading === key} onClick={() => fileInputs.current[key]?.click()}>
+                      {uploading === key ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                    </Button>
+                    <input
+                      ref={(node) => { fileInputs.current[key] = node; }}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => void upload(key, event.target.files?.[0])}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Descripcion</Label>
+                  <Textarea value={brand.description} onChange={(event) => update(key, { description: event.target.value })} maxLength={300} />
+                </div>
+              </div>
+              {brand.logoUrl && (
+                <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3">
+                  <img src={brand.logoUrl} alt={brand.name} className="size-10 rounded-lg object-cover" />
+                  <span className="text-xs text-muted-foreground">Vista previa del logo</span>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      <Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>
+        {save.isPending ? <Loader2 className="animate-spin" /> : <Save />} Guardar proveedores
       </Button>
     </section>
   );

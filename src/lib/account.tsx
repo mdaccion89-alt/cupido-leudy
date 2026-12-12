@@ -160,6 +160,8 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   gallery_enabled: true,
   theme_preset: "cafe",
   background: { kind: "color", value: "", overlay: 40, enabled: false },
+  appearance: { fontFamily: "Figtree", fontScale: 100 },
+  provider_branding: {},
 };
 
 export const siteSettingsQuery = {

@@ -27,6 +27,7 @@ const offerwallDb = supabase as unknown as { from: (table: string) => any };
 
 type OfferwallCompletion = { id?: string | number | null; provider?: string | null; campaign_name?: string | null; coins?: number | string | null; payout?: number | string | null; status?: string | null; created_at?: string | null; };
 type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
+type ProviderBrand = { name: string; description: string; logoUrl: string; enabled: boolean };
 type CupidoTask = { id: string; label: string; reward: number; url: string; description: string; enabled: boolean };
 
 const DEFAULT_CPALEAD_URL = "https://www.fastrsrvr.com/wall/j5weW47Y";
@@ -50,6 +51,30 @@ function readOfferwallLinks(sections: unknown): OfferwallLinks {
   const value = base && typeof base === "object" && !Array.isArray(base) ? (base as Record<string, unknown>) : {};
   const cpaleadUrl = typeof value.cpaleadUrl === "string" && value.cpaleadUrl.trim() ? value.cpaleadUrl.trim() : DEFAULT_CPALEAD_URL;
   return { cpaleadUrl, cpxUrl: typeof value.cpxUrl === "string" ? value.cpxUrl : "" };
+}
+
+const DEFAULT_PROVIDER_BRANDS: Record<string, ProviderBrand> = {
+  cpalead: { name: "CPAlead", description: "Apps, misiones y ofertas rápidas con pago directo a tu billetera.", logoUrl: "", enabled: true },
+  theoremreach: { name: "TheoremReach", description: "Encuestas de marcas reales. Responde y gana por cada estudio.", logoUrl: "", enabled: true },
+  cpx: { name: "CPX Research", description: "Encuestas premium de alta calidad. Se activa al aprobar la app.", logoUrl: "", enabled: true },
+  monetag: { name: "Monetag", description: "Abre el patrocinador y recibe bono instantáneo por visita válida.", logoUrl: "", enabled: true },
+};
+
+function readProviderBranding(sections: unknown): Record<string, ProviderBrand> {
+  const base = sections && typeof sections === "object" && !Array.isArray(sections) ? (sections as Record<string, unknown>).providerBranding : undefined;
+  const value = base && typeof base === "object" && !Array.isArray(base) ? (base as Record<string, Record<string, unknown>>) : {};
+  const merged: Record<string, ProviderBrand> = { ...DEFAULT_PROVIDER_BRANDS };
+  for (const key of Object.keys(DEFAULT_PROVIDER_BRANDS)) {
+    const item = value[key];
+    if (!item || typeof item !== "object") continue;
+    merged[key] = {
+      name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : DEFAULT_PROVIDER_BRANDS[key].name,
+      description: typeof item.description === "string" ? item.description : DEFAULT_PROVIDER_BRANDS[key].description,
+      logoUrl: typeof item.logoUrl === "string" ? item.logoUrl : "",
+      enabled: item.enabled !== false,
+    };
+  }
+  return merged;
 }
 
 function readTasks(sections: unknown): CupidoTask[] {
@@ -119,7 +144,7 @@ function JuegosPage() {
     queryFn: async () => {
       const { data, error } = await offerwallDb.from("site_settings").select("custom_sections").eq("id", 1).maybeSingle();
       if (error) throw error;
-      return readOfferwallLinks((data as { custom_sections?: unknown } | null)?.custom_sections);
+      return { ...readOfferwallLinks((data as { custom_sections?: unknown } | null)?.custom_sections), branding: readProviderBranding((data as { custom_sections?: unknown } | null)?.custom_sections) };
     },
     staleTime: 60_000,
   });
@@ -155,6 +180,11 @@ function JuegosPage() {
   });
 
   const cpaLeadUrl = withSubId(offerwallLinks.data?.cpaleadUrl || DEFAULT_CPALEAD_URL, session?.user?.id ?? "");
+  const brands = offerwallLinks.data?.branding ?? DEFAULT_PROVIDER_BRANDS;
+  const cpaleadBrand = brands.cpalead ?? DEFAULT_PROVIDER_BRANDS.cpalead;
+  const theoremBrand = brands.theoremreach ?? DEFAULT_PROVIDER_BRANDS.theoremreach;
+  const cpxBrand = brands.cpx ?? DEFAULT_PROVIDER_BRANDS.cpx;
+  const monetagBrand = brands.monetag ?? DEFAULT_PROVIDER_BRANDS.monetag;
   const theoremReachUrl = session?.user?.id ? `${THEOREMREACH_URL}?api_key=${THEOREMREACH_API_KEY}&user_id=${encodeURIComponent(session.user.id)}` : THEOREMREACH_URL;
 
   useEffect(() => {
@@ -223,7 +253,7 @@ function JuegosPage() {
     return () => { supabase.removeChannel(channel); };
   }, [account.userId]);
 
-  const play = async (game: string, payload: Record<string, unknown> = {}): Promise<number | null> => {
+  const play = async (game: string, payload: Record<string, unknown> = {}, options: { quiet?: boolean } = {}): Promise<number | null> => {
     if (!session) { toast.error("Inicia sesión para jugar y ganar monedas."); return null; }
     setBusy(game);
     try {
@@ -238,7 +268,9 @@ function JuegosPage() {
       setLastReward({ game, coins: reward });
       const nextBalance = typeof result?.balance === "number" ? result.balance : (typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance + reward : null);
       if (typeof nextBalance === "number") updateLocalCredits(queryClient, session.user.id, nextBalance);
-      toast.success(result?.message ?? (reward > 0 ? "Ganaste " + reward + " monedas (US$" + coinsToUsd(reward).toFixed(3) + ")." : "Esta ronda no dio premio. ¡Sigue intentando!"));
+      if (!options.quiet) {
+        toast.success(result?.message ?? (reward > 0 ? "Ganaste " + reward + " monedas (US$" + coinsToUsd(reward).toFixed(3) + ")." : "Esta ronda no dio premio. ¡Sigue intentando!"));
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["account", session.user.id] }),
         queryClient.invalidateQueries({ queryKey: ["cupido-balance", session.user.id] }),
@@ -284,20 +316,21 @@ function JuegosPage() {
     const now = Date.now();
     if (now < diceCooldownUntil) { const s = Math.ceil((diceCooldownUntil - now) / 1000); toast.info(`Espera ${s}s para lanzar de nuevo.`); return; }
     setDiceRolling(true);
-    const next = 1 + Math.floor(Math.random() * 6);
+    const rewarded = await play("dado", {}, { quiet: true });
+    if (rewarded === null) { setDiceRolling(false); return; }
+    const next = Math.min(6, Math.max(1, Math.round(rewarded)));
     const base = diceFaceRot[next];
     const extraX = 360 * (2 + Math.floor(Math.random() * 2));
     const extraY = 360 * (2 + Math.floor(Math.random() * 2));
     setDiceRot((r) => ({ x: r.x + extraX + ((((base.x - r.x) % 360) + 360) % 360), y: r.y + extraY + ((((base.y - r.y) % 360) + 360) % 360) }));
-    window.setTimeout(async () => {
+    window.setTimeout(() => {
       setDiceFace(next);
       setDiceRolling(false);
-      const rewarded = await play("dado");
       const stamp = Date.now();
       setDiceCooldownUntil(stamp + DICE_COOLDOWN_MS);
       if (session?.user?.id) window.localStorage.setItem(`dice-last-${session.user.id}`, String(stamp));
-      if (rewarded === null) return;
-    }, 1700);
+      toast.success(`El dado cayó en ${next}. Ganaste ${next} ${next === 1 ? "moneda" : "monedas"} (US$${coinsToUsd(next).toFixed(3)}).`);
+    }, 1600);
   };
 
   const diceCooldownLeft = Math.max(0, Math.ceil((diceCooldownUntil - nowTick) / 1000));
@@ -357,57 +390,73 @@ function JuegosPage() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {cpaleadBrand.enabled && (
           <button type="button" onClick={() => void openOfferwall(cpaLeadUrl)} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-fuchsia-300/20 bg-[linear-gradient(160deg,rgba(168,85,247,0.22),rgba(18,10,24,0.8))] p-4 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-300/40 disabled:opacity-60">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="grid size-12 place-items-center rounded-2xl bg-[#7c3aed] text-lg font-black text-white shadow-lg shadow-fuchsia-900/30">CP</div>
+              {cpaleadBrand.logoUrl
+                ? <img src={cpaleadBrand.logoUrl} alt={cpaleadBrand.name} className="size-12 rounded-2xl border border-white/10 bg-black/30 object-cover" />
+                : <div className="grid size-12 place-items-center rounded-2xl bg-[#7c3aed] text-lg font-black text-white shadow-lg shadow-fuchsia-900/30">CP</div>}
               <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white/70">Hot</span>
             </div>
-            <p className="text-base font-bold text-white">CPAlead</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">Apps, misiones y ofertas rápidas con pago directo a tu billetera.</p>
+            <p className="text-base font-bold text-white">{cpaleadBrand.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">{cpaleadBrand.description}</p>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-fuchsia-100">
               <span className="flex items-center gap-1"><Coins className="size-3.5" /> +100 a +5,000</span>
               <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
             </div>
           </button>
+          )}
 
+          {theoremBrand.enabled && (
           <button type="button" onClick={() => void openOfferwall(theoremReachUrl)} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-emerald-300/20 bg-[linear-gradient(160deg,rgba(16,185,129,0.18),rgba(10,20,18,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-emerald-300/40 disabled:opacity-60">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="grid size-12 place-items-center rounded-2xl bg-emerald-500 text-lg font-black text-emerald-950 shadow-lg shadow-emerald-900/30">TR</div>
+              {theoremBrand.logoUrl
+                ? <img src={theoremBrand.logoUrl} alt={theoremBrand.name} className="size-12 rounded-2xl border border-white/10 bg-black/30 object-cover" />
+                : <div className="grid size-12 place-items-center rounded-2xl bg-emerald-500 text-lg font-black text-emerald-950 shadow-lg shadow-emerald-900/30">TR</div>}
               <span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-200">Encuestas</span>
             </div>
-            <p className="text-base font-bold text-white">TheoremReach</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">Encuestas de marcas reales. Responde y gana por cada estudio.</p>
+            <p className="text-base font-bold text-white">{theoremBrand.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">{theoremBrand.description}</p>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-emerald-100">
               <span className="flex items-center gap-1"><Coins className="size-3.5" /> Pago por encuesta</span>
               <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
             </div>
           </button>
+          )}
 
+          {cpxBrand.enabled && (
           <button type="button" onClick={() => setCpxOpen(true)} className="group relative overflow-hidden rounded-2xl border border-sky-300/20 bg-[linear-gradient(160deg,rgba(14,165,233,0.18),rgba(8,16,24,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-sky-300/40">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="grid size-12 place-items-center rounded-2xl bg-sky-500 text-lg font-black text-sky-950 shadow-lg shadow-sky-900/30">CX</div>
+              {cpxBrand.logoUrl
+                ? <img src={cpxBrand.logoUrl} alt={cpxBrand.name} className="size-12 rounded-2xl border border-white/10 bg-black/30 object-cover" />
+                : <div className="grid size-12 place-items-center rounded-2xl bg-sky-500 text-lg font-black text-sky-950 shadow-lg shadow-sky-900/30">CX</div>}
               <span className="rounded-full bg-sky-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-200">Premium</span>
             </div>
-            <p className="text-base font-bold text-white">CPX Research</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">Encuestas premium de alta calidad. Se activa al aprobar la app.</p>
+            <p className="text-base font-bold text-white">{cpxBrand.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">{cpxBrand.description}</p>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-sky-100">
               <span className="flex items-center gap-1"><Coins className="size-3.5" /> Premium</span>
               <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Ver <ArrowUpRight className="size-3.5" /></span>
             </div>
           </button>
+          )}
 
+          {monetagBrand.enabled && (
           <button type="button" onClick={() => void openMonetag()} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(245,158,11,0.22),rgba(24,16,6,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-300/45 disabled:opacity-60">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-lg font-black text-amber-950 shadow-lg shadow-amber-900/30">M</div>
+              {monetagBrand.logoUrl
+                ? <img src={monetagBrand.logoUrl} alt={monetagBrand.name} className="size-12 rounded-2xl border border-white/10 bg-black/30 object-cover" />
+                : <div className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-lg font-black text-amber-950 shadow-lg shadow-amber-900/30">M</div>}
               <span className="rounded-full bg-amber-300/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-100">+10 monedas</span>
             </div>
-            <p className="text-base font-bold text-white">Monetag</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">Abre el patrocinador y recibe bono instantáneo por visita válida.</p>
+            <p className="text-base font-bold text-white">{monetagBrand.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">{monetagBrand.description}</p>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-amber-100">
               <span className="flex items-center gap-1"><Zap className="size-3.5" /> Bono +10</span>
               <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
             </div>
           </button>
+          )}
         </div>
 
         {(adminTasks.data?.length ?? 0) > 0 && (

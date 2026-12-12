@@ -417,6 +417,18 @@ export type SiteBackground = {
   enabled: boolean;
 };
 
+export type SiteAppearance = {
+  fontFamily: string;
+  fontScale: number;
+};
+
+export type SiteProviderBranding = {
+  name: string;
+  description: string;
+  logoUrl: string;
+  enabled: boolean;
+};
+
 export type PublicSettings = {
   site_title: string;
   site_tagline: string;
@@ -432,6 +444,8 @@ export type PublicSettings = {
   gallery_enabled: boolean;
   theme_preset: "cafe" | "dark" | "rosa" | "neon";
   background: SiteBackground;
+  appearance: SiteAppearance;
+  provider_branding: Record<string, SiteProviderBranding>;
 };
 
 export const getSiteSettings = createServerFn({ method: "GET" }).handler(
@@ -449,6 +463,20 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(
       logo = s?.signedUrl ?? "";
     }
     const rawBackground = (data?.custom_sections as { background?: Partial<SiteBackground> } | null)?.background;
+    const rawAppearance = (data?.custom_sections as {
+      appearance?: Partial<SiteAppearance>;
+      providerBranding?: Record<string, Partial<SiteProviderBranding>>;
+    } | null);
+    const providerBranding: Record<string, SiteProviderBranding> = {};
+    for (const [key, value] of Object.entries(rawAppearance?.providerBranding ?? {})) {
+      if (!value || typeof value !== "object") continue;
+      providerBranding[key] = {
+        name: typeof value.name === "string" ? value.name : key,
+        description: typeof value.description === "string" ? value.description : "",
+        logoUrl: typeof value.logoUrl === "string" ? value.logoUrl : "",
+        enabled: value.enabled !== false,
+      };
+    }
     return {
       site_title: data?.site_title ?? "Cupido Leudy ❤️",
       site_tagline: data?.site_tagline ?? SLOGAN,
@@ -471,6 +499,11 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(
         overlay: Math.min(90, Math.max(0, Number(rawBackground?.overlay ?? 40))),
         enabled: rawBackground?.enabled === true,
       },
+      appearance: {
+        fontFamily: typeof rawAppearance?.appearance?.fontFamily === "string" ? rawAppearance.appearance.fontFamily : "Figtree",
+        fontScale: Math.min(130, Math.max(85, Number(rawAppearance?.appearance?.fontScale ?? 100))),
+      },
+      provider_branding: providerBranding,
     };
   },
 );

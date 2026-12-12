@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Heart, Infinity as InfinityIcon, LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react";
+import { Heart, Infinity as InfinityIcon, LogOut, Settings2, ShieldCheck, Sparkles, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { NotificationBell } from "@/components/cupido/notification-bell";
@@ -74,6 +74,8 @@ export function SiteHeader() {
           <nav className="mt-4 grid gap-2">
             <Link to="/ajustes" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5"><UserRound className="size-4 text-pink-200" /> Cuenta y preferencias</Link>
             <Link to="/perfil" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5"><ShieldCheck className="size-4 text-sky-200" /> Verificación de perfil</Link>
+            <Link to="/tienda" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5"><Wallet className="size-4 text-emerald-200" /> Juegos & Encuestas</Link>
+            <Link to="/tienda" hash="creador" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5"><Sparkles className="size-4 text-fuchsia-200" /> Billetera Creador</Link>
             <Link to="/ajustes" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5">Privacidad y notificaciones</Link>
             <Link to="/legal" onClick={() => setSettingsOpen(false)} className="flex min-h-12 items-center gap-3 rounded-2xl border border-white/10 px-4 text-sm hover:bg-white/5">Políticas y condiciones</Link>
             <Button type="button" variant="ghost" onClick={() => void signOut()} className="mt-2 min-h-12 justify-start gap-3 rounded-2xl border border-rose-400/20 bg-rose-500/10 px-4 text-rose-200 hover:bg-rose-500/20 hover:text-rose-100"><LogOut className="size-4" /> Cerrar sesión</Button>

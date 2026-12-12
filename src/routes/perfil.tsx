@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Flag, Gift, Grid3X3, Heart, Loader2, MessageCircle, Plus, Save, Share2, ShieldCheck, Upload, UserPlus, Crown } from "lucide-react";
+import { Ban, Flag, Gift, Grid3X3, Heart, Loader2, MessageCircle, Plus, Save, Share2, ShieldCheck, Upload, UserPlus, Crown, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -726,7 +726,10 @@ function ProfilePage() {
                 <p className="mt-1 break-words text-sm text-white/75">{bio || "Comparte tu bio gamer para que te conozcan."}</p>
                 <p className="mt-2 text-xs text-emerald-100/80">Nivel/insignia: {verified || isAdmin ? "Verificado (Insignia Azul)" : "Miembro activo"}</p>
               </div>
-              <Button asChild variant="outline" className="border-emerald-300/30 bg-emerald-500/10 text-emerald-50"><Link to="/tienda"><Gift className="size-4" /> Monedas / Billetera</Link></Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" className="border-emerald-300/30 bg-emerald-500/10 text-emerald-50"><Link to="/tienda"><Gift className="size-4" /> Monedas / Billetera</Link></Button>
+                <Button asChild variant="outline" className="border-fuchsia-300/30 bg-fuchsia-500/10 text-fuchsia-50"><Link to="/tienda" hash="creador"><Sparkles className="size-4" /> Billetera Creador</Link></Button>
+              </div>
             </div>
             <div className="mt-4">
               <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-emerald-100/80">

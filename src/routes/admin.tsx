@@ -5,7 +5,7 @@ import { Check, Droplets, Flame, Gem, Loader2, Save, ShieldCheck, Sparkles, Tras
 import { toast } from "sonner";
 import { CupidoAdminPanel } from "@/components/cupido/cupido-admin-panel";
 import { OfferwallAdminCard } from "@/components/cupido/offerwall-admin-card";
-import { LiveBackgroundCard, TasksAdminCard, WithdrawalAuditPanel } from "@/components/cupido/admin-modules";
+import { AppearanceAdminCard, LiveBackgroundCard, ProviderBrandingAdminCard, TasksAdminCard, WithdrawalAuditPanel } from "@/components/cupido/admin-modules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -725,6 +725,8 @@ function AdminDashboard() {
           <div className="mt-6">
             <LiveBackgroundCard />
           </div>
+          <AppearanceAdminCard />
+          <ProviderBrandingAdminCard />
         </TabsContent>
 
         <TabsContent value="usuarios" className="mt-6">

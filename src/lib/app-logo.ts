@@ -46,6 +46,7 @@ export function useAppLogo(): string {
         .on("postgres_changes", { event: "*", schema: "public", table: "site_settings", filter: "id=eq.1" }, () => {
           void queryClient.invalidateQueries({ queryKey: ["cupido-app-logo"] });
           void queryClient.invalidateQueries({ queryKey: ["cupido-brand-effect"] });
+          void queryClient.invalidateQueries({ queryKey: ["site-settings"] });
         })
         .subscribe();
     }

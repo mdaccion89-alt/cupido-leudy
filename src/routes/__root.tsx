@@ -518,6 +518,33 @@ function ThemeSync({ onThemeChange }: { onThemeChange: (theme: "dark" | "light")
     onThemeChange(mode);
   }, [preference.data, siteSettings.data?.theme_preset, onThemeChange]);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const requested = siteSettings.data?.appearance?.fontFamily ?? "Figtree";
+    const family = requested.replace(/[^\p{L}\p{N} ]/gu, "").trim().slice(0, 60) || "Figtree";
+    const scale = Math.min(130, Math.max(85, Number(siteSettings.data?.appearance?.fontScale ?? 100)));
+    const root = document.documentElement;
+    root.style.setProperty("--app-font", `"${family}", Figtree, system-ui, sans-serif`);
+    root.style.fontSize = `${(16 * scale / 100).toFixed(2)}px`;
+
+    let link = document.getElementById("cupido-google-font") as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement("link");
+      link.id = "cupido-google-font";
+      link.rel = "stylesheet";
+      document.head.append(link);
+    }
+    const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}&display=swap`;
+    if (link.href !== href) link.href = href;
+
+    if (!document.getElementById("cupido-app-font-style")) {
+      const style = document.createElement("style");
+      style.id = "cupido-app-font-style";
+      style.textContent = "html body,html body *:not(code):not(pre):not(kbd):not(samp){font-family:var(--app-font)!important;}";
+      document.head.append(style);
+    }
+  }, [siteSettings.data?.appearance?.fontFamily, siteSettings.data?.appearance?.fontScale]);
+
   return null;
 }
 
