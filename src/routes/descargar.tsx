@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/cupido";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 
-const APK_DOWNLOAD_URL = "https://github.com/mdaccion89-alt/cupido-leudy/releases/download/v3.0/app-debug.apk";
+const APK_DOWNLOAD_URL = "https://github.com/mdaccion89-alt/cupido-leudy/releases/download/v3.1/app-debug.apk";
 
 export const Route = createFileRoute("/descargar")({
   validateSearch: (search: { ref?: string }) => ({ ref: normalizeReferralCode(search.ref) }),
@@ -52,7 +52,7 @@ function DownloadPage() {
     try {
       await navigator.clipboard.writeText(referralCode);
       setCopied(true);
-      toast.success("Código de invitación copiado");
+      toast.success("Código de invitación activo (Recompensa doble al registrarte) copiado");
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
       toast.error("No se pudo copiar. Mantén pulsado el código para seleccionarlo.");
@@ -73,7 +73,7 @@ function DownloadPage() {
           </div>
           <p className="relative mt-5 text-[10px] font-semibold uppercase tracking-[0.28em] text-rose-200/70">Conexiones reales, en tu móvil</p>
           <h1 className="relative mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">Cupido Leudy</h1>
-          <p className="relative mt-2 text-sm text-white/60">La app para conectar, chatear y compartir momentos.</p>
+          <p className="relative mt-2 text-sm text-white/60">Instala la app oficial y gana recompensas reales junto a quien te invitó.</p>
 
           <div className="relative mt-7 rounded-2xl border border-white/10 bg-black/25 p-4 text-left">
             <div className="flex items-center gap-3">
@@ -88,8 +88,8 @@ function DownloadPage() {
             </div>
           </div>
 
-          <a href={APK_DOWNLOAD_URL} download="cupido-leudy-android.apk" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 px-4 text-sm font-bold text-white shadow-[0_10px_32px_rgba(244,63,94,0.25)] transition hover:brightness-110 active:scale-[0.99]">
-            <Download className="size-4" /> Volver a descargar APK
+          <a href={APK_DOWNLOAD_URL} download="cupido-leudy-android.apk" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FFD700] via-amber-400 to-yellow-300 px-4 text-sm font-extrabold text-black shadow-[0_10px_32px_rgba(255,215,0,0.4)] shadow-[0_10px_32px_rgba(244,63,94,0.25)] transition hover:brightness-110 active:scale-[0.99]">
+            <Download className="size-4" /> DESCARGAR E INSTALAR APP AHORA
           </a>
         </div>
 
