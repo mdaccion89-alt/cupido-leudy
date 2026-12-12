@@ -642,7 +642,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                 </div>
               )}
 
-              <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-4 sm:right-5">
+              <div className="absolute bottom-20 right-2 z-20 flex flex-col items-center gap-2.5 sm:right-4">
                 <div className="relative mb-1">
                   <Link to="/perfil" search={{ userId: post.user_id }} aria-label={`Perfil de ${post.display_name}`} className="relative block size-12 rounded-full border-2 border-white shadow-lg">
                     <img src={post.avatar_url || "/favicon.ico"} alt={post.display_name} className="size-full rounded-full object-cover" />
@@ -697,13 +697,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                     })();
                   }}
                 >
-                  <Share2 className="size-6" />
-                </ActionButton>
-                {post.user_id !== viewerId && <BlueLikeButton targetId={post.user_id} postId={post.id} compact />}
-                {!post.hide_comments && <ActionButton label="Comentarios" count={post.comments_count} onClick={() => setCommentsPostId(post.id)}>
-                  <MessageCircle className="size-6 fill-white/10" />
-                </ActionButton>}
-                <ActionButton label="Compartir" count={post.shares_count} onClick={() => setSharePostId(post.id)}>
                   <Share2 className="size-6" />
                 </ActionButton>
                 {viewerId && viewerId === post.user_id && (
