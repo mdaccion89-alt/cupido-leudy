@@ -221,11 +221,11 @@ export function CreatorWalletPanel() {
                     : destinationKind === "crypto" ? "ID de Binance o wallet USDT"
                       : `Destino de ${method}`}
               </Label>
-              <Input value={destination} onChange={(event) => setDestination(event.target.value)} placeholder="Correo, teléfono o identificador de retiro" autoCapitalize="none" maxLength={200} />
+              <Input value={destination} onChange={(event) => setDestination(event.target.value)} placeholder="Correo PayPal / Payoneer de retiro" autoCapitalize="none" maxLength={200} />
             </div>
           </div>
           <Button className="mt-4 w-full" disabled={withdraw.isPending || !viewerId} onClick={() => withdraw.mutate()}>
-            {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro de Creador · {countryName(country)}
+            {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro de Creador
           </Button>
           <p className="mt-2 text-[11px] text-white/50">Mínimo US${minimumWithdrawal.toFixed(2)}. La revisión del retiro es la misma que la del Admin Supremo.</p>
 
