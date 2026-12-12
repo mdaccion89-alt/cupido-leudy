@@ -22,6 +22,7 @@ import { SiteHeader } from "@/components/studio/site-header";
 import { TermsModal } from "@/components/cupido/terms-modal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EscudoWidget } from "@/components/cupido/escudo-widget";
+import { OnboardingHandGuide } from "@/components/cupido/onboarding-hand-guide";
 import { WeeklyRankingProvider } from "@/components/cupido/weekly-ranking";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -373,7 +374,8 @@ function RootComponent() {
           </div>
           {!isDownloadRoute && !immersiveMessages && !messageKeyboardOpen && <BottomNav />}
         </div>
-        {!isDownloadRoute && <EscudoWidget />}
+        {!isDownloadRoute && <EscudoWidget />
+        <OnboardingHandGuide />}
         {!isDownloadRoute && <TermsModal />}
         <GlobalComposer />
         <Toaster theme={theme} position="top-center" />
