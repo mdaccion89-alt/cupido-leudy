@@ -589,3 +589,6 @@ select {
 
 /* cupido-mobile-fit */
 html,body{max-width:100vw;overflow-x:hidden;}*,*::before,*::after{box-sizing:border-box;}
+
+/* cupido-turbo-speed */
+*{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}html{scroll-behavior:smooth;}body{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}video,canvas{transform:translateZ(0);backface-visibility:hidden;}
