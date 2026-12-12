@@ -911,7 +911,8 @@ function StorePage() {
               <p className="text-[11px] text-amber-100/70">{unlockedTiers}/{withdrawalUi.displayTiers.length} desbloqueados</p>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {WITHDRAWAL_TIERS_USD.map((tier) => {
+              {withdrawalUi.displayTiers.map((tier) => {
+                const isTestTier = Number(tier) <= TEST_WITHDRAWAL_USD;
                 const unlocked = withdrawableUsd + 1e-9 >= tier;
                 const isNext = nextTier === tier;
                 return (
