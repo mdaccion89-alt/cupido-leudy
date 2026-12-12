@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Send, ShieldCheck, TicketCheck, X } from "lucide-react";
 import { toast } from "sonner";
@@ -36,7 +36,15 @@ const SUGGESTIONS = [
 export function EscudoWidget() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    window.history.pushState({ escudoOpen: true }, "");
+    const onPop = () => setOpen(false);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open]);
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -131,7 +139,7 @@ export function EscudoWidget() {
   });
 
   useEffect(() => {
-    if (!session?.user.id) return;
+    if (location.pathname === "/videos" || !session?.user.id) return;
     const channel = supabase
       .channel((`cupido-user-tickets-${session.user.id}`) + "-" + crypto.randomUUID())
       .on("postgres_changes", { event: "*", schema: "public", table: "cupido_support_tickets", filter: `user_id=eq.${session.user.id}` }, () => {

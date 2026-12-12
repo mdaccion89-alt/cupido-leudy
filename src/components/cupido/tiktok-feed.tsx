@@ -754,7 +754,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                 )}
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pr-20 sm:pr-24">
+              <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] pr-16 text-xs">
                 <div className="flex items-center gap-2">
                   <Link to="/perfil" search={{ userId: post.user_id }} className="text-sm font-bold text-white drop-shadow hover:underline">
                     {post.display_name}
@@ -776,7 +776,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         })}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-[max(0.35rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-x-0 top-14 z-30 px-2">
         <div className="mx-auto flex w-full max-w-[560px] items-start justify-between gap-2">
           <div className="pointer-events-auto flex items-center gap-2">
             <div className="flex items-center rounded-full border border-white/10 bg-black/35 p-0.5 backdrop-blur-xl">
