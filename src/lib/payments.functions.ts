@@ -493,3 +493,71 @@ export const capturePaypalOrder = createServerFn({ method: "POST" })
       return { ok: false, message: paypalMessage(err) };
     }
   });
+
+export const processAutoMicroPayout = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .inputValidator((data: { withdrawalId: string }) => {
+    if (!data?.withdrawalId || typeof data.withdrawalId !== "string") throw new Error("WITHDRAWAL_ID_REQUIRED");
+    return { withdrawalId: data.withdrawalId.trim() };
+  })
+  .handler(async ({ data, context }) => {
+    try {
+      const admin = getPaypalServiceClient();
+      const { data: row, error } = await admin
+        .from("cupido_withdrawals")
+        .select("id,user_id,amount,method,account_details,status")
+        .eq("id", data.withdrawalId)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (error || !row) return { ok: false, autoPaid: false, reason: "NOT_FOUND" };
+      const amt = Number(row.amount ?? 0);
+      const isPaypal = String(row.method ?? "").toLowerCase().includes("paypal");
+      if (!isPaypal || !(amt > 0 && amt <= 0.04)) return { ok: true, autoPaid: false, reason: "MANUAL_REVIEW_REQUIRED" };
+      if (row.status === "pagado" || row.status === "approved") return { ok: true, autoPaid: true };
+      const { data: priorPaid } = await admin
+        .from("cupido_withdrawals")
+        .select("id")
+        .eq("user_id", context.userId)
+        .in("status", ["pagado", "approved"])
+        .lte("amount", 0.04)
+        .neq("id", row.id)
+        .limit(1);
+      if (priorPaid && priorPaid.length > 0) return { ok: true, autoPaid: false, reason: "AUTO_PAYOUT_LIMIT_REACHED" };
+      const receiver = String(row.account_details ?? "").trim();
+      const batchId = `cupido_auto_${row.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 24)}_${Date.now()}`;
+      const payoutRes = await paypal("/v1/payments/payouts", {
+        method: "POST",
+        body: JSON.stringify({
+          sender_batch_header: {
+            sender_batch_id: batchId,
+            email_subject: "Pago automatico recibido de Cupido Leudy",
+            email_message: "Gracias por participar en Cupido Leudy. Tu pago automatico ha sido enviado.",
+          },
+          items: [{
+            recipient_type: "EMAIL",
+            amount: { value: amt.toFixed(2), currency: "USD" },
+            note: "Retiro automatico Cupido Leudy",
+            sender_item_id: row.id,
+            receiver,
+          }],
+        }),
+      });
+      const payoutBatchId = payoutRes?.batch_header?.payout_batch_id ?? batchId;
+      await admin
+        .from("cupido_withdrawals")
+        .update({ status: "pagado", admin_note: `Pago automatico PayPal (${payoutBatchId})` } as any)
+        .eq("id", row.id);
+      try {
+        await admin.from("notifications").insert({
+          user_id: context.userId,
+          title: "Pago automatico enviado",
+          body: `Tu retiro de US$${amt.toFixed(2)} fue enviado automaticamente a tu PayPal (${receiver}).`,
+          type: "system",
+        } as any);
+      } catch {}
+      return { ok: true, autoPaid: true, payoutBatchId };
+    } catch (err) {
+      console.warn("[PayPal AutoPayout] Fallback a revision manual:", err);
+      return { ok: false, autoPaid: false, reason: paypalMessage(err) };
+    }
+  });

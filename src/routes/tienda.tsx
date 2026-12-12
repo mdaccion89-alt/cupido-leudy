@@ -42,7 +42,7 @@ import {
   withdrawalMethods,
   type Gift as GiftItem,
 } from "@/lib/cupido";
-import { capturePaypalOrder } from "@/lib/payments.functions";
+import { capturePaypalOrder, processAutoMicroPayout } from "@/lib/payments.functions";
 import { readableErrorMessage } from "@/lib/cupido";
 import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { useAndroidBackDismiss } from "@/hooks/use-android-back-dismiss";
@@ -65,6 +65,7 @@ function StorePage() {
   const account = useAccount();
   const minimumWithdrawal = account.isGranLiga ? GRAN_LIGA_MIN_WITHDRAWAL : MIN_WITHDRAWAL;
   const captureOrder = useServerFn(capturePaypalOrder);
+  const runAutoPayout = useServerFn(processAutoMicroPayout);
   const capturedRef = useRef<string | null>(null);
   const [captureRetry, setCaptureRetry] = useState<{ orderId: string; message: string; retryable: boolean } | null>(null);
   const [captureRetrying, setCaptureRetrying] = useState(false);
@@ -520,18 +521,25 @@ function StorePage() {
       }
       if (error) throw error;
       if (!withdrawalId) throw new Error("No se recibió la confirmación del retiro.");
+      let autoPaid = false;
+      if (method.toLowerCase().includes("paypal") && value > 0 && value <= 0.04) {
+        const autoRes = await runAutoPayout({ data: { withdrawalId } }).catch(() => null);
+        autoPaid = Boolean(autoRes?.autoPaid);
+      }
       const saved = await supabase.from("cupido_withdrawals").select("delivery_priority").eq("id", withdrawalId).single();
       if (saved.error) {
         console.warn("[withdrawal] Request accepted; its priority will be visible in history.", saved.error);
         return null;
       }
-      return saved.data.delivery_priority;
+      return { priority: saved.data.delivery_priority, autoPaid };
     },
-    onSuccess: (priority) => {
+    onSuccess: (res: any) => {
+      const priority = typeof res === "string" ? res : res?.priority;
+      const autoPaid = Boolean(res?.autoPaid);
       resetWithdrawalDestination();
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
-      toast.success("Solicitud de retiro enviada.", { description: withdrawalPriorityLabel(priority) });
+      toast.success(autoPaid ? "¡Pago automático enviado al instante a tu PayPal!" : "Solicitud de retiro enviada.", { description: autoPaid ? "El dinero ya fue enviado a tu correo de PayPal." : withdrawalPriorityLabel(priority) });
     },
     onError: (error) => {
       const message = readableErrorMessage(error, "No se pudo solicitar el retiro.");
