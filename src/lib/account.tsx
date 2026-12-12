@@ -158,7 +158,6 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   videos_enabled: false,
   purchases_enabled: true,
   gallery_enabled: true,
-  ads_enabled: true,
   theme_preset: "cafe",
   background: { kind: "color", value: "", overlay: 40, enabled: false },
 };
