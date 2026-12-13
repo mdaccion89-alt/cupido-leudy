@@ -230,8 +230,8 @@ function DirectPage() {
   }, [dismissDirect]);
 
   const enterStream = (stream: StreamRow) => {
-    if (!viewerId) { toast.info("Inicia sesiÃ³n para entrar, comentar o enviar regalos."); return; }
-    if (stream.host_id === viewerId) { toast.info("Tu transmisiÃ³n ya estÃ¡ activa."); return; }
+    if (!viewerId) { toast.info("Inicia sesión para entrar, comentar o enviar regalos."); return; }
+    if (stream.host_id === viewerId) { toast.info("Tu transmisión ya está activa."); return; }
     if (stream.premium_coins > 0) { setEntryStream(stream); return; }
     setActive({ roomId: stream.id, hostId: stream.host_id, hostName: stream.host_name, hostAvatar: stream.host_avatar, hostIsGranLiga: stream.is_gran_liga, role: "viewer" });
   };

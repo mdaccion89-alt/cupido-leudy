@@ -491,6 +491,7 @@ export type Database = {
           id: string;
           is_verified: boolean;
           verification_status: string;
+          welcome_bonus_claimed: boolean;
           welcome_withdrawal_at: string | null;
           welcome_withdrawal_used: boolean;
           withdrawable_balance: number;
@@ -537,6 +538,7 @@ export type Database = {
           id: string;
           is_verified?: boolean;
           verification_status?: string;
+          welcome_bonus_claimed?: boolean;
           welcome_withdrawal_at?: string | null;
           welcome_withdrawal_used?: boolean;
           withdrawable_balance?: number;
@@ -583,6 +585,7 @@ export type Database = {
           id?: string;
           is_verified?: boolean;
           verification_status?: string;
+          welcome_bonus_claimed?: boolean;
           welcome_withdrawal_at?: string | null;
           welcome_withdrawal_used?: boolean;
           withdrawable_balance?: number;

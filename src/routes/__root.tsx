@@ -60,9 +60,9 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">PÃ¡gina no encontrada</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          La pÃ¡gina que buscas no existe o fue movida.
+          La página que buscas no existe o fue movida.
         </p>
         <div className="mt-6">
           <Link
@@ -85,7 +85,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Error tÃ©cnico
+          Error técnico
         </h1>
         <pre className="mt-2 max-w-full break-words whitespace-pre-wrap text-left font-mono text-xs text-red-300">
           {error instanceof Error ? error.message : String(error)}
@@ -128,16 +128,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover",
       },
-      { title: `${BRAND} â€” ${SLOGAN}` },
+      { title: `${BRAND} — ${SLOGAN}` },
       {
         name: "description",
         content: `${SLOGAN}. Chat, videos y perfil verificado en ${BRAND}.`,
       },
       { name: "author", content: BRAND },
-      { property: "og:title", content: `${BRAND} â€” ${SLOGAN}` },
+      { property: "og:title", content: `${BRAND} — ${SLOGAN}` },
       {
         property: "og:description",
-        content: `${SLOGAN}. Chat, videos y verificaci?n segura en una sola app.`,
+        content: `${SLOGAN}. Chat, videos y verificación segura en una sola app.`,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -443,14 +443,14 @@ function GlobalComposer() {
           <WallFeed composerOnly />
         ) : (
           <div className="space-y-3 py-2 text-sm text-white/70">
-            <p>Inicia sesiÃ³n para publicar en tu muro y monetizar tu contenido.</p>
+            <p>Inicia sesión para publicar en tu muro y monetizar tu contenido.</p>
             <Link
               to="/auth"
               search={{ ref: "" }}
               onClick={() => setOpen(false)}
               className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-rose-500 to-fuchsia-600 px-4 py-2 text-sm font-semibold text-white"
             >
-              Iniciar sesiÃ³n
+              Iniciar sesión
             </Link>
           </div>
         )}
@@ -600,7 +600,7 @@ function LoginMetadataSetup() {
         localStorage.setItem(cacheKey, String(Date.now()));
       })
       .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError")) console.warn("[profile] No se pudo guardar paÃ­s e idioma detectados.");
+        if (!(error instanceof DOMException && error.name === "AbortError")) console.warn("[profile] No se pudo guardar país e idioma detectados.");
       })
       .finally(() => window.clearTimeout(timeout));
     return () => { window.clearTimeout(timeout); controller.abort(); };

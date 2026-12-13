@@ -409,7 +409,7 @@ export function WallFeed({
     <div className="space-y-5 break-words pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0">
       {!hideUpload && galleryOnly && (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-zinc-300">Agrega una foto a tu galer?a</p>
+          <p className="text-sm text-zinc-300">Agrega una foto a tu galería</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-300">
             <label className="flex items-center gap-2"><input type="checkbox" checked={hideLikes} onChange={(event) => setHideLikes(event.target.checked)} />Ocultar recuento de Me gusta</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={hideComments} onChange={(event) => setHideComments(event.target.checked)} />Ocultar / desactivar comentarios</label>
@@ -423,9 +423,9 @@ export function WallFeed({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="flex items-center gap-2 text-base font-semibold text-white">
-                <Play className="h-4 w-4 text-pink-300" /> {videoOnly ? "Crear video" : "Crear publicaci?n"}
+                <Play className="h-4 w-4 text-pink-300" /> {videoOnly ? "Crear video" : "Crear publicación"}
               </p>
-              <p className="mt-1 text-xs text-white/60">Estudio estilo TikTok/YouTube. MP4/WEBM/MOV hasta 50 MB (videos m?x. 30s) o foto.</p>
+              <p className="mt-1 text-xs text-white/60">Estudio estilo TikTok/YouTube. MP4/WEBM/MOV hasta 50 MB (videos máx. 30s) o foto.</p>
             </div>
             <span className="rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-100">Creator Studio</span>
           </div>
@@ -447,16 +447,16 @@ export function WallFeed({
                 <div className="mb-3 grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-rose-500/30 to-fuchsia-500/20 text-pink-100 ring-1 ring-white/10 shadow-[0_0_0_6px_rgba(244,63,94,0.06)]">
                   <Upload className="size-6" />
                 </div>
-                <p className="text-sm font-semibold text-white">Arrastra tu video/foto aqu?</p>
+                <p className="text-sm font-semibold text-white">Arrastra tu video/foto aquí</p>
                 <p className="mt-1 text-xs text-white/55">o toca para seleccionar desde tu dispositivo</p>
-                <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] text-white/60">MP4 ? WEBM ? MOV ? JPG ? PNG</p>
+                <p className="mt-3 rounded-full bg-white/5 px-3 py-1 text-[11px] text-white/60">MP4 · WEBM · MOV · JPG · PNG</p>
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" onClick={pickGallery} className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-pink-300/35 hover:bg-white/[0.07] active:scale-[0.99]">
                   <span className="grid size-11 place-items-center rounded-xl bg-sky-500/15 text-sky-200 ring-1 ring-sky-300/20"><Upload className="size-5" /></span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-white">Subir de Galer?a</span>
+                    <span className="block text-sm font-semibold text-white">Subir de Galería</span>
                     <span className="block text-[11px] text-white/55">Video o foto</span>
                   </span>
                 </button>
@@ -464,13 +464,13 @@ export function WallFeed({
                   <span className="grid size-11 place-items-center rounded-xl bg-rose-500/15 text-rose-200 ring-1 ring-rose-300/20"><Play className="size-5" /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-white">Grabar Video</span>
-                    <span className="block text-[11px] text-white/55">Abre la c?mara</span>
+                    <span className="block text-[11px] text-white/55">Abre la cámara</span>
                   </span>
                 </button>
               </div>
 
               <div id="cupido-camera-block" className="rounded-2xl border border-white/10 bg-black/20 p-3">
-                <p className="mb-2 text-xs font-medium text-white/70">C?mara / filtro</p>
+                <p className="mb-2 text-xs font-medium text-white/70">Cámara / filtro</p>
                 <MediaComposer cameraOnly disabled={uploading} onFilterChange={setMediaFilter} onFile={(file, filter) => setDraft({ file, filter })} />
               </div>
             </div>
@@ -494,7 +494,7 @@ export function WallFeed({
                     <div className="absolute inset-0 grid place-items-center text-center p-6">
                       <div>
                         <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-white/5 text-white/60"><Play className="size-6" /></div>
-                        <p className="text-sm font-medium text-white/80">Tu preview aparecer? aqu?</p>
+                        <p className="text-sm font-medium text-white/80">Tu preview aparecerá aquí</p>
                         <p className="mt-1 text-xs text-white/45">Sube o graba para ver el resultado antes de publicar.</p>
                       </div>
                     </div>
@@ -502,8 +502,8 @@ export function WallFeed({
                 </div>
                 {draft && isVideoFile(draft.file) && (
                   <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-white">
-                    <p className="font-semibold text-pink-100">Recortar video (m?x. 30s)</p>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-white/70"><span>Inicio: {trimStart}s</span><span>Fin: {trimEnd}s</span><span>Duraci?n: {Math.max(0, trimEnd - trimStart)}s</span></div>
+                    <p className="font-semibold text-pink-100">Recortar video (máx. 30s)</p>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-white/70"><span>Inicio: {trimStart}s</span><span>Fin: {trimEnd}s</span><span>Duración: {Math.max(0, trimEnd - trimStart)}s</span></div>
                     <label className="block">Inicio
                       <input type="range" min={0} max={Math.max(0, trimDuration)} value={trimStart} onChange={(e) => { const v = Number(e.target.value); const nextStart = Math.min(v, Math.max(0, trimEnd - 1)); setTrimStart(Math.max(0,nextStart)); const minEnd = Math.max(0,nextStart) + 1; let nextEnd = trimEnd; if (nextEnd < minEnd) nextEnd = minEnd; if (nextEnd - Math.max(0,nextStart) > 30) nextEnd = Math.max(0,nextStart) + 30; if (trimDuration) nextEnd = Math.min(nextEnd, trimDuration); setTrimEnd(nextEnd); if (trimVideoRef.current) trimVideoRef.current.currentTime = Math.max(0,nextStart); }} className="mt-1 w-full" />
                     </label>
@@ -515,9 +515,9 @@ export function WallFeed({
               </div>
 
               <div className="space-y-2">
-                <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="T?tulo (opcional)" className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-pink-300/40" />
+                <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="Título (opcional)" className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-pink-300/40" />
                 <div className="relative">
-                  <MentionInput value={caption} onChange={(v) => setCaption(v.slice(0, 500))} placeholder={videoOnly ? "Describe tu video... Usa @ y #" : "Escribe una descripci?n... Usa @ para mencionar y # para etiquetar."} className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 pr-14 text-sm text-white placeholder:text-white/35" />
+                  <MentionInput value={caption} onChange={(v) => setCaption(v.slice(0, 500))} placeholder={videoOnly ? "Describe tu video... Usa @ y #" : "Escribe una descripción... Usa @ para mencionar y # para etiquetar."} className="min-h-24 w-full resize-y rounded-xl border border-white/10 bg-black/20 px-3 py-2 pr-14 text-sm text-white placeholder:text-white/35" />
                   <span className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-white/40">{caption.length}/500</span>
                 </div>
               </div>
@@ -526,7 +526,7 @@ export function WallFeed({
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium text-white/70">Visibilidad</span>
                   <select value={visibility} onChange={(e) => setVisibility(e.target.value === "followers" ? "followers" : "public")} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-pink-300/40">
-                    <option value="public" className="bg-[#140f16]">P?blico / Normal</option>
+                    <option value="public" className="bg-[#140f16]">Público / Normal</option>
                     <option value="followers" className="bg-[#140f16]">Solo seguidores</option>
                   </select>
                 </label>
@@ -552,7 +552,7 @@ export function WallFeed({
                 </Button>
                 {draft && <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={uploading} className="h-11 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10">Quitar</Button>}
               </div>
-              <p className="text-[11px] text-white/40">{visibility === "followers" ? "Visibilidad: Solo seguidores (se aplicar? cuando el backend lo soporte)." : "Visibilidad: P?blico / Normal."}</p>
+              <p className="text-[11px] text-white/40">{visibility === "followers" ? "Visibilidad: Solo seguidores (se aplicará cuando el backend lo soporte)." : "Visibilidad: Público / Normal."}</p>
             </div>
           </div>
         </div>

@@ -166,7 +166,7 @@ function StorePage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("is_verified,verification_status,welcome_withdrawal_used,email")
+        .select("is_verified,verification_status,welcome_bonus_claimed,welcome_withdrawal_used,email")
         .eq("id", viewerId!)
         .maybeSingle();
       if (error) throw error;
@@ -224,12 +224,12 @@ function StorePage() {
       if (verifyVideoRef.current) { verifyVideoRef.current.srcObject = stream; await verifyVideoRef.current.play().catch(() => undefined); }
       setCameraOn(true);
     } catch {
-      toast.error("No se pudo abrir la c?mara frontal. Permite la c?mara para verificarte.");
+      toast.error("No se pudo abrir la cámara frontal. Permite la cámara para verificarte.");
     }
   };
   const takeVerifySelfie = () => {
     const video = verifyVideoRef.current;
-    if (!video || !verifyStreamRef.current) { toast.error("Abre la c?mara frontal primero."); return; }
+    if (!video || !verifyStreamRef.current) { toast.error("Abre la cámara frontal primero."); return; }
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 960;
     const ctx = canvas.getContext("2d");
@@ -249,13 +249,13 @@ function StorePage() {
   const hasLocalBonusClaim = () => { try { return Boolean((bonusStorageKey && localStorage.getItem(bonusStorageKey) === "1") || localStorage.getItem(bonusDeviceKey) === "1"); } catch { return false; } };
 
   const submitVerification = async () => {
-    if (!viewerId) { toast.error("Inicia sesi?n para verificarte."); return; }
+    if (!viewerId) { toast.error("Inicia sesión para verificarte."); return; }
     const fullName = verifyName.trim();
     if (fullName.length < 5) { toast.error("Escribe tu nombre completo."); return; }
     if (!verifyBirth) { toast.error("Selecciona tu fecha de nacimiento."); return; }
-    if (!verifyAge18(verifyBirth)) { toast.error("Debes tener 18 a?os o m?s para verificarte."); return; }
-    if (!verifyGender) { toast.error("Selecciona tu g?nero."); return; }
-    if (!verifySelfie) { toast.error("Toma una selfie en vivo con la c?mara frontal."); return; }
+    if (!verifyAge18(verifyBirth)) { toast.error("Debes tener 18 años o más para verificarte."); return; }
+    if (!verifyGender) { toast.error("Selecciona tu género."); return; }
+    if (!verifySelfie) { toast.error("Toma una selfie en vivo con la cámara frontal."); return; }
     setVerifyBusy(true); setVerifyStep("scanning"); setVerifyCountdown(10);
     toast.message("Selfie recibida. Escudo Cupido validando tu identidad en tiempo real...");
     try { await supabase.from("notifications").insert({ user_id: viewerId, title: "Escudo Cupido", body: "Selfie recibida. Escudo Cupido validando tu identidad en tiempo real...", type: "system" } as any); } catch {}
@@ -273,27 +273,19 @@ function StorePage() {
       const alreadyBonus = Boolean((welcomeStatus.data as any)?.welcome_bonus_claimed ?? (welcomeStatus.data as any)?.welcome_withdrawal_used) || hasLocalBonusClaim();
       let bonusGranted = false;
       if (!alreadyBonus) {
-        const { data: prof } = await supabase.from("profiles").select("coins,credits_balance,credits,welcome_bonus_claimed,welcome_withdrawal_used").eq("id", viewerId).maybeSingle();
-        const dbClaimed = Boolean((prof as any)?.welcome_bonus_claimed ?? (prof as any)?.welcome_withdrawal_used);
-        if (!dbClaimed && !hasLocalBonusClaim()) {
-          const currentCoins = Number((prof as any)?.coins ?? (prof as any)?.credits_balance ?? (prof as any)?.credits ?? 0) || 0;
-          const nextCoins = currentCoins + 500;
-          const upd: any = { coins: nextCoins, credits_balance: nextCoins, credits: nextCoins, welcome_bonus_claimed: true, welcome_withdrawal_used: true, is_verified: true, verification_status: "approved" };
-          const { error: bonusErr } = await supabase.from("profiles").update(upd).eq("id", viewerId);
-          const { data: balRow } = await supabase.from("cupido_balances").select("balance").eq("user_id", viewerId).maybeSingle();
-          const nextBal = Number((Number(balRow?.balance ?? 0) + 0.04).toFixed(4));
-          await supabase.from("cupido_balances").upsert({ user_id: viewerId, balance: nextBal } as any, { onConflict: "user_id" });
-          if (bonusErr) await supabase.from("profiles").update({ coins: nextCoins, credits_balance: nextCoins, credits: nextCoins, is_verified: true, verification_status: "approved" } as any).eq("id", viewerId);
-          bonusGranted = true;
-          try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
+        const rpcClient = supabase as unknown as { rpc: (name: string) => Promise<{ data: unknown; error: { message: string } | null }> };
+        const grant = await rpcClient.rpc("cupido_grant_welcome_bonus");
+        if (grant.error) {
+          console.warn("[welcome] No se pudo acreditar el bono de bienvenida.", grant.error);
         } else {
+          bonusGranted = Number((grant.data as { awarded?: number } | null)?.awarded ?? 0) > 0;
           try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
         }
       } else {
         try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
       }
 
-      const msg = bonusGranted ? "¡Identidad verificada! Insignia Azul activada y +500 monedas (US$0.04) acreditadas." : "?Identidad verificada! Insignia Azul activada.";
+      const msg = bonusGranted ? "¡Identidad verificada! Insignia Azul activada y +500 monedas (US$0.04) acreditadas." : "¡Identidad verificada! Insignia Azul activada.";
       try { await supabase.from("notifications").insert({ user_id: viewerId, title: "Identidad verificada", body: msg, type: "system" } as any); } catch {}
       setVerifyStep("done");
       await Promise.all([
@@ -306,7 +298,7 @@ function StorePage() {
       toast.success(msg);
     } catch (error) {
       console.error(error);
-      toast.error("No se pudo completar la verificaci?n. Intenta de nuevo.");
+      toast.error("No se pudo completar la verificación. Intenta de nuevo.");
       setVerifyStep("form");
     } finally { setVerifyBusy(false); }
   };
@@ -777,7 +769,7 @@ function StorePage() {
           <span className="ml-auto rounded-full border border-sky-300/40 bg-sky-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-sky-100">SOLO UNA VEZ</span>
         </div>
         {!viewerId ? (
-          <p className="text-sm text-white/70">Inicia sesi?n para verificarte y reclamar tu bono de bienvenida.</p>
+          <p className="text-sm text-white/70">Inicia sesión para verificarte y reclamar tu bono de bienvenida.</p>
         ) : welcomeStatus.isLoading ? (
           <p className="flex items-center gap-2 text-sm text-white/60"><Loader2 className="size-4 animate-spin" /> Revisando tu bono...</p>
         ) : ((welcomeStatus.data as any)?.welcome_bonus_claimed || welcomeStatus.data?.welcome_withdrawal_used || hasLocalBonusClaim()) ? (
@@ -787,18 +779,18 @@ function StorePage() {
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-white/70">Verifica tu identidad en tiempo real con Escudo Cupido (18+). Al aprobarse en 10 segundos recibir?s <span className="font-semibold text-sky-200">Insignia Azul</span> y <span className="font-semibold text-amber-200">+500 monedas (US$0.04)</span> una sola vez en tu Billetera 1.</p>
+            <p className="text-sm text-white/70">Verifica tu identidad en tiempo real con Escudo Cupido (18+). Al aprobarse en 10 segundos recibirás <span className="font-semibold text-sky-200">Insignia Azul</span> y <span className="font-semibold text-amber-200">+500 monedas (US$0.04)</span> una sola vez en tu Billetera 1.</p>
             <Button type="button" className="gap-2 bg-sky-500 text-white hover:bg-sky-400" onClick={() => { setVerifyStep("form"); setVerifySelfie(null); setVerifyCountdown(10); setVerifyOpen(true); }}>
               <ShieldCheck className="size-4" /> Verificarme
             </Button>
-            <p className="text-[11px] text-white/45">Selfie en vivo con c?mara frontal. No se aceptan fotos de galer?a.</p>
+            <p className="text-[11px] text-white/45">Selfie en vivo con cámara frontal. No se aceptan fotos de galería.</p>
           </div>
         )}
 
         <Dialog open={verifyOpen} onOpenChange={(o) => { if (!verifyBusy) { setVerifyOpen(o); if (!o) stopVerifyCamera(); } }}>
           <DialogContent className="max-h-[92dvh] overflow-y-auto border-white/10 bg-[#120c14] text-white sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-sky-300" /> Verificaci?n en tiempo real</DialogTitle>
+              <DialogTitle className="flex items-center gap-2"><ShieldCheck className="size-5 text-sky-300" /> Verificación en tiempo real</DialogTitle>
             </DialogHeader>
             {verifyStep === "scanning" ? (
               <div className="space-y-4 py-4 text-center">
@@ -814,8 +806,8 @@ function StorePage() {
             ) : verifyStep === "done" ? (
               <div className="space-y-3 py-4 text-center">
                 <CheckCircle2 className="mx-auto size-14 text-emerald-400" />
-                <p className="text-lg font-semibold text-white">Verificaci?n completada</p>
-                <p className="text-sm text-white/70">Tu identidad fue verificada. Si el bono aplicaba, ya se acredit? en tu Billetera 1.</p>
+                <p className="text-lg font-semibold text-white">Verificación completada</p>
+                <p className="text-sm text-white/70">Tu identidad fue verificada. Si el bono aplicaba, ya se acreditó en tu Billetera 1.</p>
                 <Button onClick={() => setVerifyOpen(false)} className="bg-emerald-500 text-white hover:bg-emerald-400">Cerrar</Button>
               </div>
             ) : (
@@ -823,7 +815,7 @@ function StorePage() {
                 <div className="space-y-1.5"><Label>Nombre completo</Label><Input value={verifyName} onChange={(e) => setVerifyName(e.target.value)} placeholder="Como aparece en tu documento" className="border-white/15 bg-white/5 text-white" /></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label>Fecha de nacimiento (18+)</Label><Input type="date" value={verifyBirth} onChange={(e) => setVerifyBirth(e.target.value)} className="border-white/15 bg-white/5 text-white" /></div>
-                  <div className="space-y-1.5"><Label>G?nero</Label>
+                  <div className="space-y-1.5"><Label>Género</Label>
                     <Select value={verifyGender} onValueChange={(v) => setVerifyGender((v as any) || "Hombre")}>
                       <SelectTrigger className="border-white/15 bg-white/5 text-white"><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="Hombre">Hombre</SelectItem><SelectItem value="Mujer">Mujer</SelectItem><SelectItem value="Otro">Otro</SelectItem></SelectContent>
@@ -831,19 +823,19 @@ function StorePage() {
                   </div>
                 </div>
                 <div className="space-y-2 rounded-2xl border border-white/10 bg-black/25 p-3">
-                  <p className="text-sm font-medium text-white">Selfie en vivo (c?mara frontal)</p>
-                  <p className="text-[11px] text-white/55">Obligatorio. No se permite subir foto de galer?a.</p>
+                  <p className="text-sm font-medium text-white">Selfie en vivo (cámara frontal)</p>
+                  <p className="text-[11px] text-white/55">Obligatorio. No se permite subir foto de galería.</p>
                   <div className="overflow-hidden rounded-xl bg-black aspect-[4/5] max-h-72">
                     {verifySelfie ? <img src={verifySelfie} alt="Selfie capturada" className="h-full w-full object-cover" /> : <video ref={verifyVideoRef} autoPlay playsInline muted className="h-full w-full object-cover scale-x-[-1]" />}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {!verifySelfie && !cameraOn && <Button type="button" variant="outline" onClick={() => void startVerifyCamera()} className="gap-2 border-white/15 bg-white/5 text-white"><Camera className="size-4" /> Abrir c?mara frontal</Button>}
+                    {!verifySelfie && !cameraOn && <Button type="button" variant="outline" onClick={() => void startVerifyCamera()} className="gap-2 border-white/15 bg-white/5 text-white"><Camera className="size-4" /> Abrir cámara frontal</Button>}
                     {!verifySelfie && cameraOn && <Button type="button" onClick={takeVerifySelfie} className="gap-2 bg-sky-500 text-white hover:bg-sky-400"><Camera className="size-4" /> Tomar Selfie</Button>}
                     {verifySelfie && <Button type="button" variant="outline" onClick={() => { setVerifySelfie(null); void startVerifyCamera(); }} className="border-white/15 bg-white/5 text-white">Repetir selfie</Button>}
                   </div>
                 </div>
                 <Button type="button" disabled={verifyBusy} onClick={() => void submitVerification()} className="w-full gap-2 bg-gradient-to-r from-sky-500 to-emerald-500 text-white hover:brightness-110">
-                  {verifyBusy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />} Enviar verificaci?n (10s)
+                  {verifyBusy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />} Enviar verificación (10s)
                 </Button>
               </div>
             )}

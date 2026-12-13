@@ -667,7 +667,7 @@ function ProfilePage() {
             </DialogContent>
           </Dialog>
           <p className="mt-5 max-w-2xl break-words text-sm text-foreground/80">
-            {bio || "Todav?a no escribi? su biograf?a."}
+            {bio || "Todavía no escribió su biografía."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-200">Creador Gamer</span>
@@ -750,10 +750,10 @@ function ProfilePage() {
                 <>
                   <div className="mb-3 rounded-xl border border-sky-300/20 bg-sky-500/10 p-4 text-sm text-sky-50">
                     <p className="font-semibold">Insignia Azul (nuevas reglas)</p>
-                    <p className="mt-1 text-xs break-words text-sky-100/90">Se obtiene al verificar tu correo + enviar/recibir 5 Likes Azules, o al comprar Cofre Pro / B?veda Suprema, o por asignaci?n manual del Admin Supremo.</p>
+                    <p className="mt-1 text-xs break-words text-sky-100/90">Se obtiene al verificar tu correo + enviar/recibir 5 Likes Azules, o al comprar Cofre Pro / Bóveda Suprema, o por asignación manual del Admin Supremo.</p>
                   </div>
-                  {creator?.verification_status === "pending" && <p className="mb-3 rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-100">Solicitud de insignia: En aprobaci?n.</p>}
-                  {!verificationEligible && <p className="mb-3 rounded-xl border border-white/10 p-4 text-sm text-muted-foreground break-words">Completa al menos 6 de estos 7 datos: foto, nombre completo, fecha de nacimiento (18+), pa?s, tel?fono, biograf?a y encuesta.</p>}
+                  {creator?.verification_status === "pending" && <p className="mb-3 rounded-xl border border-amber-300/20 bg-amber-500/10 p-4 text-sm text-amber-100">Solicitud de insignia: En aprobación.</p>}
+                  {!verificationEligible && <p className="mb-3 rounded-xl border border-white/10 p-4 text-sm text-muted-foreground break-words">Completa al menos 6 de estos 7 datos: foto, nombre completo, fecha de nacimiento (18+), país, teléfono, biografía y encuesta.</p>}
                   <Button type="button" onClick={() => setVerificationOpen(true)} disabled={!verificationEligible}>
                     Solicitar insignia verificada
                   </Button>
