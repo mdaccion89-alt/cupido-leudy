@@ -5,6 +5,7 @@ import { Check, Droplets, Flame, Gem, Loader2, Save, ShieldCheck, Sparkles, Tras
 import { toast } from "sonner";
 import { CupidoAdminPanel } from "@/components/cupido/cupido-admin-panel";
 import { OfferwallAdminCard } from "@/components/cupido/offerwall-admin-card";
+import { ReferralAdminCard } from "@/components/cupido/referral-admin-card";
 import { AppearanceAdminCard, LiveBackgroundCard, ProviderBrandingAdminCard, TasksAdminCard, WithdrawalAuditPanel } from "@/components/cupido/admin-modules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -559,11 +560,12 @@ function AdminDashboard() {
       </section>
 
       <Tabs defaultValue="cupido">
-            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-7">
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-8">
               <TabsTrigger value="cupido">Cupido</TabsTrigger>
               <TabsTrigger value="identidad">Identidad</TabsTrigger>
               <TabsTrigger value="usuarios">Usuarios</TabsTrigger>
               <TabsTrigger value="monedas">Monedas</TabsTrigger>
+              <TabsTrigger value="referidos">Referidos</TabsTrigger>
               <TabsTrigger value="revisiones">Revisiones</TabsTrigger>
               <TabsTrigger value="oferta">Oferta</TabsTrigger>
               <TabsTrigger value="auditoria">Auditoría</TabsTrigger>
@@ -944,6 +946,10 @@ function AdminDashboard() {
               {filteredWalletUsers.length > 300 && <p className="col-span-full py-2 text-center text-xs text-muted-foreground">Busca por nombre o correo para filtrar; se muestran los primeros 300 resultados.</p>}
             </div>
           </section>
+        </TabsContent>
+
+        <TabsContent value="referidos" className="mt-6">
+          <ReferralAdminCard />
         </TabsContent>
 
         <TabsContent value="revisiones" className="mt-6">

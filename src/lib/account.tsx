@@ -4,6 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSiteSettings, type PublicSettings } from "./studio.functions";
 import { useAuth } from "./auth-context";
 import { SLOGAN } from "./cupido";
+import {
+  DEFAULT_REFERRAL_DOWNLOAD_URL,
+  DEFAULT_REFERRAL_INVITE_URL,
+  DEFAULT_REFERRAL_MESSAGE,
+} from "./referral";
 import { REVIEW_MODE_CREDITS, isPlayStoreReviewMode } from "./review-mode";
 import { isAdminEmail } from "./credits";
 
@@ -162,6 +167,11 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   background: { kind: "color", value: "", overlay: 40, enabled: false },
   appearance: { fontFamily: "Figtree", fontScale: 100 },
   provider_branding: {},
+  referral: {
+    inviteUrl: DEFAULT_REFERRAL_INVITE_URL,
+    downloadUrl: DEFAULT_REFERRAL_DOWNLOAD_URL,
+    message: DEFAULT_REFERRAL_MESSAGE,
+  },
 };
 
 export const siteSettingsQuery = {

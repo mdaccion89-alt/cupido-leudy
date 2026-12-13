@@ -42,7 +42,81 @@ export function clearStoredReferral(): void {
   }
 }
 
-export function invitationLink(referralCode: string): string {
+export const DEFAULT_REFERRAL_INVITE_URL = "https://leudyia.onrender.com/descargar";
+export const DEFAULT_REFERRAL_DOWNLOAD_URL = "https://apkpure.com/p/com.cupido.leudy";
+export const DEFAULT_REFERRAL_MESSAGE =
+  "¡Únete a Cupido Leudy y gana 50 monedas al registrarte! Usa mi código {codigo}: {enlace}";
+
+export type ReferralSettings = {
+  inviteUrl: string;
+  downloadUrl: string;
+  message: string;
+};
+
+function normalizeHttpUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+}
+
+export function normalizeReferralInviteUrl(value: unknown): string {
+  return normalizeHttpUrl(value) || DEFAULT_REFERRAL_INVITE_URL;
+}
+
+export function normalizeReferralDownloadUrl(value: unknown): string {
+  return normalizeHttpUrl(value) || DEFAULT_REFERRAL_DOWNLOAD_URL;
+}
+
+export function readReferralSettings(customSections: unknown): ReferralSettings {
+  const sections =
+    customSections && typeof customSections === "object" && !Array.isArray(customSections)
+      ? (customSections as Record<string, unknown>)
+      : {};
+  const raw = sections["referral"];
+  const value =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const message =
+    typeof value["message"] === "string" && value["message"].trim()
+      ? value["message"].trim()
+      : DEFAULT_REFERRAL_MESSAGE;
+  return {
+    inviteUrl: normalizeReferralInviteUrl(value["inviteUrl"]),
+    downloadUrl: normalizeReferralDownloadUrl(value["downloadUrl"]),
+    message,
+  };
+}
+
+export function buildInvitationLink(
+  baseUrl: string | null | undefined,
+  referralCode: string,
+): string {
   const code = normalizeReferralCode(referralCode);
-  return `https://leudyia.onrender.com/descargar?ref=${encodeURIComponent(code)}`;
+  const base = normalizeReferralInviteUrl(baseUrl);
+  if (!code) return base;
+  if (base.includes("{code}")) return base.split("{code}").join(encodeURIComponent(code));
+  try {
+    const url = new URL(base);
+    url.searchParams.set("ref", code);
+    return url.toString();
+  } catch {
+    return `${base}${base.includes("?") ? "&" : "?"}ref=${encodeURIComponent(code)}`;
+  }
+}
+
+export function buildInvitationMessage(
+  template: string | null | undefined,
+  referralCode: string,
+  link: string,
+): string {
+  const source = template && template.trim() ? template : DEFAULT_REFERRAL_MESSAGE;
+  const code = normalizeReferralCode(referralCode);
+  return source
+    .replace(/\{codigo\}/gi, code)
+    .replace(/\{code\}/gi, code)
+    .replace(/\{enlace\}/gi, link)
+    .replace(/\{link\}/gi, link);
+}
+
+export function invitationLink(referralCode: string, baseUrl?: string | null): string {
+  return buildInvitationLink(baseUrl, referralCode);
 }

@@ -5,10 +5,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/cupido";
 import { supabase } from "@/integrations/supabase/client";
-import { invitationLink, normalizeReferralCode } from "@/lib/referral";
+import {
+  buildInvitationLink,
+  buildInvitationMessage,
+  normalizeReferralCode,
+} from "@/lib/referral";
+import { useSiteSettings } from "@/lib/account";
 
 export function InviteButton({ userId, compact = false }: { userId: string; compact?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const settings = useSiteSettings();
   const referral = useQuery({
     queryKey: ["cupido-referral-code", userId],
     queryFn: async () => {
@@ -21,8 +27,8 @@ export function InviteButton({ userId, compact = false }: { userId: string; comp
   const copyLink = async () => {
     const referralCode = referral.data ?? "";
     if (!referralCode) return;
-    const link = invitationLink(referralCode);
-    const invitation = `¡Únete a ${BRAND} y recibe 50 monedas al registrarte! Usa mi código ${referralCode}: ${link}`;
+    const link = buildInvitationLink(settings.referral.inviteUrl, referralCode);
+    const invitation = buildInvitationMessage(settings.referral.message, referralCode, link);
     const confirmCopy = () => {
       setCopied(true);
       toast.success("Invitación copiada ❤️");

@@ -5,10 +5,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CoinIcon } from "@/components/cupido/coin-icon";
 import { supabase } from "@/integrations/supabase/client";
-import { invitationLink, normalizeReferralCode } from "@/lib/referral";
+import {
+  buildInvitationLink,
+  buildInvitationMessage,
+  normalizeReferralCode,
+} from "@/lib/referral";
+import { useSiteSettings } from "@/lib/account";
 
 export function ReferralCard({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
+  const settings = useSiteSettings();
   const codeQuery = useQuery({
     queryKey: ["cupido-referral-code", userId],
     queryFn: async () => {
@@ -37,7 +43,7 @@ export function ReferralCard({ userId }: { userId: string }) {
   }, [queryClient, userId]);
 
   const code = codeQuery.data ?? "";
-  const invitation = code ? invitationLink(code) : "";
+  const invitation = code ? buildInvitationLink(settings.referral.inviteUrl, code) : "";
   const rewardedReferrals = (referralsQuery.data ?? []).filter((referral) => referral.status === "rewarded" && referral.rewarded_at);
   const earnedCoins = rewardedReferrals.length * 100;
 
@@ -52,7 +58,7 @@ export function ReferralCard({ userId }: { userId: string }) {
 
   const shareInvitation = async () => {
     if (!code || !invitation) return;
-    const text = `¡Únete a Cupido Leudy y gana 50 monedas al registrarte! Usa mi código ${code}: ${invitation}`;
+    const text = buildInvitationMessage(settings.referral.message, code, invitation);
     try {
       if (navigator.share) {
         await navigator.share({ title: "Invitación a Cupido Leudy", text, url: invitation });

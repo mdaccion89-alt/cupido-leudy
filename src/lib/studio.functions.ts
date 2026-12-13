@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CREDIT_COSTS, creditErrorMessage } from "./credits";
 import { SLOGAN } from "./cupido";
+import { readReferralSettings, type ReferralSettings } from "./referral";
 import {
   MAX_LYRICS_LENGTH,
   MAX_PROMPT_LENGTH,
@@ -446,6 +447,7 @@ export type PublicSettings = {
   background: SiteBackground;
   appearance: SiteAppearance;
   provider_branding: Record<string, SiteProviderBranding>;
+  referral: ReferralSettings;
 };
 
 export const getSiteSettings = createServerFn({ method: "GET" }).handler(
@@ -504,6 +506,7 @@ export const getSiteSettings = createServerFn({ method: "GET" }).handler(
         fontScale: Math.min(130, Math.max(85, Number(rawAppearance?.appearance?.fontScale ?? 100))),
       },
       provider_branding: providerBranding,
+      referral: readReferralSettings(data?.custom_sections),
     };
   },
 );
