@@ -623,11 +623,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                 <div className="absolute inset-0 bg-black" aria-hidden="true" />
               )}
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/80" />
-              {index === currentIndex && feed.isLoading && (
-                <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
-                  <div className="size-8 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
-                </div>
-              )}
               {playFeedback?.postId === post.id && (
                 <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white shadow-xl backdrop-blur-sm" aria-hidden="true">
                   {playFeedback.playing ? <Play className="size-7 fill-current" /> : <Pause className="size-7 fill-current" />}
@@ -744,7 +739,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                 )}
               </div>
 
-              <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] pr-16 text-xs">
+              <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-4 pr-20 text-xs">
                 <div className="flex items-center gap-2">
                   <Link to="/perfil" search={{ userId: post.user_id }} className="text-sm font-bold text-white drop-shadow hover:underline">
                     {post.display_name}
@@ -757,8 +752,11 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                     <RichPostText text={post.caption} onHashtag={(tag) => void navigate({ to: "/muro", search: { post: undefined, q: tag } })} />
                   </p>
                 )}
-                <p className="mt-2 text-[11px] text-white/60">{new Date(post.created_at).toLocaleDateString("es")}</p>
-                <p className="mt-1 text-[11px] font-medium text-white/75">{displayedMetrics(post).views} reproducciones</p>
+                <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-white/75">
+                  <span>{displayedMetrics(post).views} reproducciones</span>
+                  <span aria-hidden="true">·</span>
+                  <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString("es")}</time>
+                </p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/70"><span aria-hidden="true">♫</span> Audio original · {post.display_name}</p>
               </div>
             </section>
@@ -766,7 +764,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         })}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-14 z-30 px-2">
+      <div className="pointer-events-none absolute inset-x-0 top-2 z-30 px-2">
         <div className="mx-auto flex w-full max-w-[560px] items-start justify-between gap-2">
           <div className="pointer-events-auto flex items-center gap-2">
             <div className="flex items-center rounded-full border border-white/10 bg-black/35 p-0.5 backdrop-blur-xl">
@@ -786,7 +784,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
               </button>
             </div>
             {!embedded && (
-              <span className="rounded-full border border-white/10 bg-black/35 px-2.5 py-1 text-[10px] font-black tracking-[0.16em] text-white/90 backdrop-blur-xl">
+              <span className="hidden rounded-full border border-white/10 bg-black/35 px-2.5 py-1 text-[10px] font-black tracking-[0.16em] text-white/90 backdrop-blur-xl sm:inline">
                 CUPIDO
               </span>
             )}
@@ -796,7 +794,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
               <Link to="/tienda" className="flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-black/40 py-1.5 pl-2.5 pr-1.5 text-[11px] font-bold text-amber-100 backdrop-blur-xl transition active:scale-95">
                 <CoinIcon className="size-3.5" />
                 <span className="tabular-nums">{account.loading ? "..." : Number.isFinite(account.balance) ? account.balance.toLocaleString("es") : "∞"}</span>
-                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black uppercase text-amber-950">OFERTAS</span>
+                <span className="hidden rounded-full bg-amber-300 px-2 py-0.5 text-[9px] font-black uppercase text-amber-950 sm:inline">OFERTAS</span>
               </Link>
             )}
             <button type="button" onClick={() => setMuted((value) => !value)} aria-label={muted ? "Activar sonido" : "Silenciar"} className="flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/40 text-white backdrop-blur-xl active:scale-95">
