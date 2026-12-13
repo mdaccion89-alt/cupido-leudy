@@ -41,7 +41,7 @@ function DownloadPage() {
     if (started.current) return;
     const start = window.setTimeout(() => {
       started.current = true;
-      downloadLink.current?.click();
+      window.location.assign(APK_DOWNLOAD_URL);
       setDownloadStarted(true);
     }, 350);
     return () => window.clearTimeout(start);
@@ -61,7 +61,7 @@ function DownloadPage() {
 
   return (
     <main className="download-page flex min-h-[100dvh] w-full items-center justify-center overflow-y-auto px-4 py-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white">
-      <a ref={downloadLink} href={APK_DOWNLOAD_URL} download="cupido-leudy-android.apk" className="hidden" aria-hidden="true" tabIndex={-1}>
+      <a ref={downloadLink} href={APK_DOWNLOAD_URL} target="_top" rel="noopener noreferrer" className="hidden" aria-hidden="true" tabIndex={-1}>
         Descargar APK de Cupido Leudy
       </a>
       <section className="w-full max-w-md overflow-hidden rounded-[2rem] border border-rose-100/10 bg-[#151018]/95 shadow-[0_28px_100px_rgba(0,0,0,0.58)] backdrop-blur-xl">
@@ -88,7 +88,7 @@ function DownloadPage() {
             </div>
           </div>
 
-          <a href={APK_DOWNLOAD_URL} download="cupido-leudy-android.apk" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FFD700] via-amber-400 to-yellow-300 px-4 text-sm font-extrabold text-black shadow-[0_10px_32px_rgba(255,215,0,0.4)] shadow-[0_10px_32px_rgba(244,63,94,0.25)] transition hover:brightness-110 active:scale-[0.99]">
+          <a href={APK_DOWNLOAD_URL} target="_top" rel="noopener noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FFD700] via-amber-400 to-yellow-300 px-4 text-sm font-extrabold text-black shadow-[0_10px_32px_rgba(255,215,0,0.4)] shadow-[0_10px_32px_rgba(244,63,94,0.25)] transition hover:brightness-110 active:scale-[0.99]">
             <Download className="size-4" /> DESCARGAR EN APKPURE OFICIAL
           </a>
         </div>
