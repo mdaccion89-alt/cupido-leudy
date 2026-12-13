@@ -76,7 +76,7 @@ function StorePage() {
   const [amount, setAmount] = useState("0.01");
   const [country, setCountry] = useState("DO");
   const [method, setMethod] = useState("PayPal");
-  const [accountDetails, setAccountDetails] = useState("");
+  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 0.01, instant: true });
   const [bankName, setBankName] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankAccountHolder, setBankAccountHolder] = useState("");
@@ -462,7 +462,7 @@ function StorePage() {
     mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
       const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
       if (value <= TEST_WITHDRAWAL_USD && testWithdrawalUsed) throw new Error("TEST_WITHDRAWAL_ALREADY_USED");
-      let destination = accountDetails.trim(); if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) { const prompted = typeof window !== "undefined" ? window.prompt("Escribe tu correo de PayPal para enviarte el pago:") : null; if (prompted && isValidWithdrawalEmail(prompted.trim())) { destination = prompted.trim(); setAccountDetails(destination); } }
+      let destination = accountDetails.trim(); if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) { setPayoutModal({ open: true, amount: value, instant: Boolean(input?.instant) }); throw new Error("PAYOUT_DETAILS_MODAL_OPENED"); } }
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
         throw new Error(method.toLowerCase().includes("payoneer")
           ? "Ingresa un correo electrónico válido para Payoneer."
@@ -553,7 +553,7 @@ function StorePage() {
       else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
-      else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
+      else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return; else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
       else toast.error(message);
     },
   });
@@ -854,7 +854,8 @@ function StorePage() {
       </section>}
 
       {!account.isReviewMode && <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+        {payoutModal.open && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[#FFD700]/40 bg-[#15121e] p-5 text-white shadow-2xl"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-extrabold text-white">Completa tus datos de pago</h3><button type="button" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))} className="rounded-lg px-2 py-1 text-xs text-white/60 hover:bg-white/10">Cerrar</button></div><p className="mt-1 text-xs text-white/70">Antes de enviar tu retiro de <strong className="text-[#FFD700]">US${payoutModal.amount.toFixed(2)}</strong>, confirma adonde quieres recibir el dinero:</p><div className="mt-4 space-y-3"><div><Label className="text-xs text-white/80">Metodo de pago</Label><Select value={method} onValueChange={(v) => { setMethod(v); resetWithdrawalDestination(); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{withdrawalMethods(country).map((item) => (<SelectItem key={item} value={item}>{item}</SelectItem>))}</SelectContent></Select></div><div><Label className="text-xs text-white/80">{destinationKind === "email" ? "Correo electronico de PayPal" : "Datos de destino"}</Label><Input className="mt-1" value={accountDetails} onChange={(e) => setAccountDetails(e.target.value)} placeholder={destinationKind === "email" ? "tucorreo@paypal.com" : "Correo, telefono o cuenta"} autoCapitalize="none" /></div></div><div className="mt-5 flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))}>Cancelar</Button><Button type="button" className="flex-1 bg-[#FFD700] font-bold text-black hover:bg-amber-300" disabled={withdraw.isPending} onClick={() => { setAmount(payoutModal.amount.toFixed(2)); setPayoutModal((p) => ({ ...p, open: false })); withdraw.mutate({ instant: payoutModal.instant, amountOverride: payoutModal.amount }); }}>Confirmar y retirar</Button></div></div></div>)}
+      <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <div className="mb-4 flex items-center gap-2">
             <PayPalLogo className="h-7 w-[94px]" />
             <h2 className="font-display text-xl text-white">Retirar saldo</h2>
@@ -931,7 +932,7 @@ function StorePage() {
                     key={tier}
                     type="button"
                     disabled={!unlocked || withdraw.isPending}
-                    onClick={() => { if (unlocked) setAmount(tier.toFixed(2)); }}
+                    onClick={() => { if (!unlocked) return; setAmount(tier.toFixed(2)); if (!accountDetails.trim()) setPayoutModal({ open: true, amount: Number(tier.toFixed(2)), instant: true }); }}
                     className={`min-w-0 overflow-hidden rounded-2xl border px-2.5 py-2 text-left transition ${
                       unlocked
                         ? "border-[#FFD700]/40 bg-[linear-gradient(135deg,rgba(255,215,0,0.16),rgba(0,0,0,0.25))] text-white hover:border-[#FFD700]/70"
