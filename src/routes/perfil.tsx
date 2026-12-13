@@ -647,10 +647,17 @@ function ProfilePage() {
               <div className="max-h-80 space-y-2 overflow-y-auto">
                 {followersList.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Cargando seguidores...</p> : null}
                 {followersList.data?.map((follower) => (
-                  <Link key={follower.follower_id} to="/perfil" search={{ userId: follower.follower_id }} onClick={() => setFollowersOpen(false)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent">
-                    <span className="relative"><Avatar userId={follower.follower_id} className="size-10"><AvatarImage src={follower.avatar_url ?? ""} alt={safeText(follower.display_name, "Miembro")} /><AvatarFallback>{safeText(follower.display_name, "M").slice(0, 1)}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-background ${onlineUserIds.includes(follower.follower_id) ? "bg-emerald-400" : "bg-zinc-500"}`} /></span>
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{safeText(follower.display_name, "Miembro")}</span><span className={`text-[10px] ${onlineUserIds.includes(follower.follower_id) ? "text-emerald-300" : "text-muted-foreground"}`}>{onlineUserIds.includes(follower.follower_id) ? "En línea" : "Desconectado"}</span></span>
-                  </Link>
+                  <div key={follower.follower_id} className="flex items-center gap-2 rounded-xl p-2 hover:bg-accent">
+                    <Link to="/perfil" search={{ userId: follower.follower_id }} onClick={() => setFollowersOpen(false)} className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="relative"><Avatar userId={follower.follower_id} className="size-10"><AvatarImage src={follower.avatar_url ?? ""} alt={safeText(follower.display_name, "Miembro")} /><AvatarFallback>{safeText(follower.display_name, "M").slice(0, 1)}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-background ${onlineUserIds.includes(follower.follower_id) ? "bg-emerald-400" : "bg-zinc-500"}`} /></span>
+                      <span className="min-w-0"><span className="block truncate text-sm font-medium">{safeText(follower.display_name, "Miembro")}</span><span className={`text-[10px] ${onlineUserIds.includes(follower.follower_id) ? "text-emerald-300" : "text-muted-foreground"}`}>{onlineUserIds.includes(follower.follower_id) ? "En línea" : "Desconectado"}</span></span>
+                    </Link>
+                    {viewerId !== follower.follower_id && (
+                      <Link to="/chat" search={{ userId: follower.follower_id }} onClick={() => setFollowersOpen(false)} aria-label={`Enviar mensaje a ${safeText(follower.display_name, "Miembro")}`} title="Enviar mensaje" className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-pink-200 transition hover:bg-white/10">
+                        <MessageCircle className="size-4" />
+                      </Link>
+                    )}
+                  </div>
                 ))}
                 {!followersList.isLoading && !followersList.data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">Todavía no hay seguidores activos.</p> : null}
               </div>
@@ -661,7 +668,19 @@ function ProfilePage() {
               <DialogHeader><DialogTitle>Amigos reales</DialogTitle></DialogHeader>
               <div className="max-h-80 space-y-2 overflow-y-auto">
                 {friendsList.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Cargando amigos...</p>}
-                {(friendsList.data ?? []).map((friend) => <Link key={friend.friend_id} to="/perfil" search={{ userId: friend.friend_id }} onClick={() => setFriendsOpen(false)} className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent"><span className="relative"><Avatar userId={friend.friend_id} className="size-10"><AvatarImage src={friend.avatar_url ?? ""} alt={safeText(friend.display_name, "Miembro")} /><AvatarFallback>{safeText(friend.display_name, "M").slice(0, 1)}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-background ${onlineUserIds.includes(friend.friend_id) ? "bg-emerald-400" : "bg-zinc-500"}`} /></span><span className="min-w-0"><span className="block truncate text-sm font-medium">{safeText(friend.display_name, "Miembro")}</span><span className={`text-[10px] ${onlineUserIds.includes(friend.friend_id) ? "text-emerald-300" : "text-muted-foreground"}`}>{onlineUserIds.includes(friend.friend_id) ? "En línea" : "Desconectado"}</span></span></Link>)}
+                {(friendsList.data ?? []).map((friend) => (
+                  <div key={friend.friend_id} className="flex items-center gap-2 rounded-xl p-2 hover:bg-accent">
+                    <Link to="/perfil" search={{ userId: friend.friend_id }} onClick={() => setFriendsOpen(false)} className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="relative"><Avatar userId={friend.friend_id} className="size-10"><AvatarImage src={friend.avatar_url ?? ""} alt={safeText(friend.display_name, "Miembro")} /><AvatarFallback>{safeText(friend.display_name, "M").slice(0, 1)}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 size-3 rounded-full border-2 border-background ${onlineUserIds.includes(friend.friend_id) ? "bg-emerald-400" : "bg-zinc-500"}`} /></span>
+                      <span className="min-w-0"><span className="block truncate text-sm font-medium">{safeText(friend.display_name, "Miembro")}</span><span className={`text-[10px] ${onlineUserIds.includes(friend.friend_id) ? "text-emerald-300" : "text-muted-foreground"}`}>{onlineUserIds.includes(friend.friend_id) ? "En línea" : "Desconectado"}</span></span>
+                    </Link>
+                    {viewerId !== friend.friend_id && (
+                      <Link to="/chat" search={{ userId: friend.friend_id }} onClick={() => setFriendsOpen(false)} aria-label={`Enviar mensaje a ${safeText(friend.display_name, "Miembro")}`} title="Enviar mensaje" className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-pink-200 transition hover:bg-white/10">
+                        <MessageCircle className="size-4" />
+                      </Link>
+                    )}
+                  </div>
+                ))}
                 {!friendsList.isLoading && !friendsList.data?.length && <p className="py-6 text-center text-sm text-muted-foreground">Todavía no hay amigos activos.</p>}
               </div>
             </DialogContent>
