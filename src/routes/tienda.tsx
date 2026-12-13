@@ -485,7 +485,7 @@ function StorePage() {
       }
       if (!Number.isFinite(value) || value < minimumWithdrawal) throw new Error("MINIMUM_WITHDRAWAL_USD_0_01");
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
-      if (value > (wallet.data ?? 0)) throw new Error("No tienes saldo suficiente.");
+      if (value > (wallet.data ?? 0)) { if (withdrawableUsd >= value) { const neededCoins = Math.ceil(value * 12500); await (supabase as any).rpc("cupido_convert_coins_to_withdrawable", { _coins: neededCoins }).catch(() => null); await queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] }); } else { throw new Error("No tienes saldo suficiente."); } }
       const rpcClient = supabase as unknown as { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: { message: string; code?: string } | null }> };
       const useInstant = input?.instant === true;
       let withdrawalId: string | null = null;
@@ -586,7 +586,7 @@ function StorePage() {
   const withdrawalUi = useMemo(() => {
     const rawCoins = Number((account as any).coins ?? (account as any).balance ?? 0);
     const coins = Number.isFinite(rawCoins) ? Math.max(0, rawCoins) : 0;
-    const withdrawableUsd = Number.isFinite(Number(wallet.data ?? 0)) ? Math.max(0, Number(wallet.data ?? 0)) : 0;
+    const rawWalletUsd = Number.isFinite(Number(wallet.data ?? 0)) ? Math.max(0, Number(wallet.data ?? 0)) : 0; const coinsUsd = Number.isFinite(coins) ? Math.floor(coins / 125) * 0.01 : 0; const withdrawableUsd = Number(Math.max(rawWalletUsd, coinsUsd).toFixed(2));
     const withdrawCoins = Math.max(0, Math.round(withdrawableUsd * 12500));
     const displayTiers = [TEST_WITHDRAWAL_USD, ...WITHDRAWAL_TIERS_USD];
     const nextTier = displayTiers.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
@@ -941,7 +941,7 @@ function StorePage() {
                           : "border-white/10 bg-black/20 text-white/40"
                     }`}
                   >
-                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{isTestTier && withdrawalUi.testUsed ? "Prueba usada" : unlocked ? "Disponible" : `Faltan US${Math.max(0, tier - withdrawableUsd).toFixed(2)}`}</span>
+                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{(() => { const pct = Math.min(100, Math.round((withdrawableUsd / tier) * 100)); if (isTestTier && withdrawalUi.testUsed) return "Prueba usada"; if (unlocked) return "100% · ¡Desbloqueado!"; if (pct >= 50) return pct + "% · ¡Ya vas por la mitad!"; return pct + "% · Faltan US$" + Math.max(0, tier - withdrawableUsd).toFixed(2); })()}</span>
                   </button>
                 );
               })}
