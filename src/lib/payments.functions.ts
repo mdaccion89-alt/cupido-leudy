@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function getPaypalAdminClient(): Promise<SupabaseClient<Database>> {
   const { getPaypalServiceClient } = await import("./paypal-admin.server");
-  return getPaypalAdminClient();
+  return getPaypalServiceClient();
 }
 
 type PaypalConfig = {
@@ -503,7 +503,7 @@ export const processAutoMicroPayout = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     try {
-      const admin = getPaypalServiceClient();
+      const admin = await getPaypalAdminClient();
       const { data: row, error } = await admin
         .from("cupido_withdrawals")
         .select("id,user_id,amount,method,account_details,status")
@@ -543,7 +543,8 @@ export const processAutoMicroPayout = createServerFn({ method: "POST" })
           }],
         }),
       });
-      const payoutBatchId = payoutRes?.batch_header?.payout_batch_id ?? batchId;
+      const payoutHeader = (payoutRes as { batch_header?: { payout_batch_id?: string } } | null)?.batch_header;
+      const payoutBatchId = payoutHeader?.payout_batch_id ?? batchId;
       await admin
         .from("cupido_withdrawals")
         .update({ status: "pagado", admin_note: "Pago automatico PayPal (" + payoutBatchId + ")" } as any)
