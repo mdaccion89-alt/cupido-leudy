@@ -152,7 +152,7 @@ function StorePage() {
     },
   });
   const withdrawalRows = withdrawals.data ?? [];
-  const testWithdrawalUsed = withdrawalRows.some((item) => Number(item.amount) <= TEST_WITHDRAWAL_USD);
+  const testWithdrawalUsed = withdrawalRows.some((item) => Number(item.amount) <= TEST_WITHDRAWAL_USD && item.status !== "rejected");
   const paidUsd = withdrawalRows
     .filter((item) => item.status === "pagado" || item.status === "approved")
     .reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
@@ -484,7 +484,7 @@ function StorePage() {
       }
       if (!Number.isFinite(value) || value < minimumWithdrawal) throw new Error("MINIMUM_WITHDRAWAL_USD_0_01");
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
-      if (value > (wallet.data ?? 0)) { if (withdrawableUsd >= value) { const neededCoins = Math.ceil(value * 12500); await (supabase as any).rpc("cupido_convert_coins_to_withdrawable", { _coins: neededCoins }).catch(() => null); await queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] }); } else { throw new Error("No tienes saldo suficiente."); } }
+      if (value > withdrawableUsd + 1e-9) throw new Error("INSUFFICIENT_WITHDRAWABLE_BALANCE");
       const rpcClient = supabase as unknown as { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: { message: string; code?: string } | null }> };
       const useInstant = input?.instant === true;
       let withdrawalId: string | null = null;
@@ -498,7 +498,7 @@ function StorePage() {
         });
         withdrawalId = instant.data ?? null;
         error = instant.error;
-        if (error && (error.code === "PGRST202" || /could not find the function/i.test(error.message))) {
+        if (error && (error.code === "PGRST202" || /could not find the function/i.test(error.message) || (value <= TEST_WITHDRAWAL_USD + 1e-9 && /INSTANT_DAILY_LIMIT_REACHED/.test(error.message)))) {
           const fallback = await rpcClient.rpc("cupido_request_withdrawal", {
             _amount: value,
             _country_code: country,
@@ -583,16 +583,15 @@ function StorePage() {
   }
 
   const withdrawalUi = useMemo(() => {
-    const rawCoins = Number((account as any).coins ?? (account as any).balance ?? 0);
-    const coins = Number.isFinite(rawCoins) ? Math.max(0, rawCoins) : 0;
-    const rawWalletUsd = Number.isFinite(Number(wallet.data ?? 0)) ? Math.max(0, Number(wallet.data ?? 0)) : 0; const coinsUsd = Number.isFinite(coins) ? Math.floor(coins / 125) * 0.01 : 0; const withdrawableUsd = Number(Math.max(rawWalletUsd, coinsUsd).toFixed(2));
+    const rawWalletUsd = Number.isFinite(Number(wallet.data ?? 0)) ? Math.max(0, Number(wallet.data ?? 0)) : 0;
+    const withdrawableUsd = Number(rawWalletUsd.toFixed(2));
     const withdrawCoins = Math.max(0, Math.round(withdrawableUsd * 12500));
     const displayTiers = [TEST_WITHDRAWAL_USD, ...WITHDRAWAL_TIERS_USD];
     const nextTier = displayTiers.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
     const unlockedTiers = displayTiers.filter((tier) => tier <= withdrawableUsd + 1e-9).length;
     const tierProgress = nextTier ? Math.min(100, Math.max(0, (withdrawableUsd / nextTier) * 100)) : 100;
-    return { coins, withdrawableUsd, withdrawCoins, displayTiers, nextTier, unlockedTiers, tierProgress, testUsed: Boolean(testWithdrawalUsed) };
-  }, [account, wallet.data, testWithdrawalUsed]);
+    return { withdrawableUsd, withdrawCoins, displayTiers, nextTier, unlockedTiers, tierProgress, testUsed: Boolean(testWithdrawalUsed) };
+  }, [wallet.data, testWithdrawalUsed]);
   const { withdrawableUsd, withdrawCoins, nextTier, unlockedTiers, tierProgress } = withdrawalUi;
 
   return (
@@ -853,7 +852,7 @@ function StorePage() {
       </section>}
 
       {!account.isReviewMode && <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        {payoutModal.open && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[#FFD700]/40 bg-[#15121e] p-5 text-white shadow-2xl"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-extrabold text-white">Completa tus datos de pago</h3><button type="button" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))} className="rounded-lg px-2 py-1 text-xs text-white/60 hover:bg-white/10">Cerrar</button></div><p className="mt-1 text-xs text-white/70">Antes de enviar tu retiro de <strong className="text-[#FFD700]">US${payoutModal.amount.toFixed(2)}</strong>, confirma adonde quieres recibir el dinero:</p><div className="mt-4 space-y-3"><div><Label className="text-xs text-white/80">Metodo de pago</Label><Select value={method} onValueChange={(v) => { setMethod(v); resetWithdrawalDestination(); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{withdrawalMethods(country).map((item) => (<SelectItem key={item} value={item}>{item}</SelectItem>))}</SelectContent></Select></div><div><Label className="text-xs text-white/80">{destinationKind === "email" ? "Correo electronico de PayPal" : "Datos de destino"}</Label><Input className="mt-1" value={accountDetails} onChange={(e) => setAccountDetails(e.target.value)} placeholder={destinationKind === "email" ? "tucorreo@paypal.com" : "Correo, telefono o cuenta"} autoCapitalize="none" /></div></div><div className="mt-5 flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))}>Cancelar</Button><Button type="button" className="flex-1 bg-[#FFD700] font-bold text-black hover:bg-amber-300" disabled={withdraw.isPending} onClick={() => { setAmount(payoutModal.amount.toFixed(2)); setPayoutModal((p) => ({ ...p, open: false })); withdraw.mutate({ instant: payoutModal.instant, amountOverride: payoutModal.amount }); }}>Confirmar y retirar</Button></div></div></div>)}
+        {payoutModal.open && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-[#FFD700]/40 bg-[#15121e] p-5 text-white shadow-2xl"><div className="flex items-center justify-between gap-2"><h3 className="text-base font-extrabold text-white">Completa tus datos de pago</h3><button type="button" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))} className="rounded-lg px-2 py-1 text-xs text-white/60 hover:bg-white/10">Cerrar</button></div><p className="mt-1 text-xs text-white/70">Antes de enviar tu retiro de <strong className="text-[#FFD700]">US${payoutModal.amount.toFixed(2)}</strong>, confirma adonde quieres recibir el dinero:</p><div className="mt-4 space-y-3"><div><Label className="text-xs text-white/80">Metodo de pago</Label><Select value={method} onValueChange={(v) => { setMethod(v); resetWithdrawalDestination(); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{withdrawalMethods(country).map((item) => (<SelectItem key={item} value={item}>{item}</SelectItem>))}</SelectContent></Select></div>{destinationKind === "bank" ? (<div className="space-y-2"><Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Nombre del banco" maxLength={100} /><Input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Numero de cuenta o IBAN" maxLength={100} /><Input value={bankAccountHolder} onChange={(e) => setBankAccountHolder(e.target.value)} placeholder="Nombre del titular" maxLength={120} /></div>) : (<div><Label className="text-xs text-white/80">{destinationKind === "email" ? (method.toLowerCase().includes("payoneer") ? "Correo electronico de Payoneer" : "Correo electronico de PayPal") : destinationKind === "email-or-phone" ? "Correo o telefono de Zelle" : destinationKind === "crypto" ? "ID de Binance o direccion de billetera" : `Destino de ${method}`}</Label><Input className="mt-1" value={accountDetails} onChange={(e) => setAccountDetails(e.target.value)} placeholder={destinationKind === "email" ? "tucorreo@paypal.com" : destinationKind === "email-or-phone" ? "correo o telefono con codigo de pais" : destinationKind === "crypto" ? "ID de Binance o wallet address" : "Correo, telefono o cuenta"} autoCapitalize="none" /></div>)}</div><div className="mt-5 flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setPayoutModal((p) => ({ ...p, open: false }))}>Cancelar</Button><Button type="button" className="flex-1 bg-[#FFD700] font-bold text-black hover:bg-amber-300" disabled={withdraw.isPending} onClick={() => { setAmount(payoutModal.amount.toFixed(2)); setPayoutModal((p) => ({ ...p, open: false })); withdraw.mutate({ instant: payoutModal.instant, amountOverride: payoutModal.amount }); }}>Confirmar y retirar</Button></div></div></div>)}
       <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <div className="mb-4 flex items-center gap-2">
             <PayPalLogo className="h-7 w-[94px]" />
@@ -865,7 +864,7 @@ function StorePage() {
               US${withdrawableUsd.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
             <p className="mt-1 text-xs text-amber-100/80">
-              {withdrawCoins.toLocaleString("es")} monedas brillantes · {unlockedTiers}/{WITHDRAWAL_TIERS_USD.length} niveles desbloqueados
+              {withdrawCoins.toLocaleString("es")} monedas brillantes · {unlockedTiers}/{withdrawalUi.displayTiers.length} niveles desbloqueados
             </p>
             <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/40 ring-1 ring-[#FFD700]/30">
               <div
