@@ -46,6 +46,7 @@ import { capturePaypalOrder, processAutoMicroPayout } from "@/lib/payments.funct
 import { readableErrorMessage } from "@/lib/cupido";
 import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { useAndroidBackDismiss } from "@/hooks/use-android-back-dismiss";
+import { parseBankDestination, savePayoutAccount, usePayoutAccount } from "@/lib/payout-account";
 
 export const Route = createFileRoute("/tienda")({
   validateSearch: (search: { userId?: string; token?: string }) => search,
@@ -112,6 +113,7 @@ function StorePage() {
   const wallet = useQuery({
     queryKey: ["cupido-wallet", viewerId],
     enabled: Boolean(viewerId),
+    staleTime: 5_000,
     queryFn: async () => {
       // Only the atomic USD ledger is withdrawable; coins and credits are separate.
       const ledger = await supabase.from("cupido_balances").select("balance").eq("user_id", viewerId!).maybeSingle();
@@ -119,6 +121,24 @@ function StorePage() {
       return Number(ledger.data?.balance ?? 0);
     },
   });
+
+  const payoutAccount = usePayoutAccount(viewerId);
+  const payoutPrefilledRef = useRef(false);
+  useEffect(() => {
+    const saved = payoutAccount.data;
+    if (!saved || payoutPrefilledRef.current) return;
+    payoutPrefilledRef.current = true;
+    setCountry(saved.country_code || "DO");
+    setMethod(saved.method || "PayPal");
+    if (withdrawalDestinationKind(saved.method) === "bank") {
+      const bank = parseBankDestination(saved.account_details);
+      setBankName(bank.bankName);
+      setBankAccountNumber(bank.accountNumber);
+      setBankAccountHolder(bank.holder);
+    } else {
+      setAccountDetails(saved.account_details);
+    }
+  }, [payoutAccount.data]);
 
   useEffect(() => {
     if (!viewerId) return;
@@ -135,6 +155,17 @@ function StorePage() {
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
+  }, [queryClient, viewerId]);
+
+  useEffect(() => {
+    if (!viewerId) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [queryClient, viewerId]);
 
   const withdrawals = useQuery({
@@ -476,7 +507,6 @@ function StorePage() {
       }
       if (!Number.isFinite(value) || value < minimumWithdrawal) throw new Error("MINIMUM_WITHDRAWAL_USD_0_01");
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
-      if (value > withdrawableUsd + 1e-9) throw new Error("INSUFFICIENT_WITHDRAWABLE_BALANCE");
       const rpcClient = supabase as unknown as { rpc: (name: string, args?: Record<string, unknown>) => Promise<{ data: any; error: { message: string; code?: string } | null }> };
       const useInstant = input?.instant === true;
       let withdrawalId: string | null = null;
@@ -520,16 +550,18 @@ function StorePage() {
       const saved = await supabase.from("cupido_withdrawals").select("delivery_priority").eq("id", withdrawalId).single();
       if (saved.error) {
         console.warn("[withdrawal] Request accepted; its priority will be visible in history.", saved.error);
-        return null;
+        return { priority: null, autoPaid, destination };
       }
-      return { priority: saved.data.delivery_priority, autoPaid };
+      return { priority: saved.data.delivery_priority, autoPaid, destination };
     },
     onSuccess: (res: any) => {
       const priority = typeof res === "string" ? res : res?.priority;
       const autoPaid = Boolean(res?.autoPaid);
-      resetWithdrawalDestination();
+      const destination = typeof res === "object" && res ? String(res.destination ?? "") : "";
+      if (viewerId && destination) void savePayoutAccount(viewerId, country, method, destination);
       void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-payout-account", viewerId] });
       toast.success(autoPaid ? "¡Pago automático enviado al instante a tu PayPal!" : "Solicitud de retiro enviada.", { description: autoPaid ? "El dinero ya fue enviado a tu correo de PayPal." : withdrawalPriorityLabel(priority) });
     },
     onError: (error) => {
@@ -540,7 +572,10 @@ function StorePage() {
       else if (message.includes("BANK_DESTINATION_REQUIRED")) toast.error("Completa banco, titular y número de cuenta para la transferencia.");
       else if (message.includes("INVALID_CRYPTO_DESTINATION")) toast.error("Ingresa un ID de Binance o una dirección de billetera válida, sin espacios.");
       else if (message.includes("WITHDRAWAL_DESTINATION_TOO_LONG")) toast.error("Los datos de destino son demasiado largos. Revísalos e inténtalo de nuevo.");
-      else if (message.includes("INSUFFICIENT_WITHDRAWABLE_BALANCE")) toast.error("Tu saldo retirable ya no alcanza para ese monto. Actualiza el saldo e inténtalo de nuevo.");
+      else if (message.includes("INSUFFICIENT_WITHDRAWABLE_BALANCE")) {
+        void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
+        toast.error("Tu saldo retirable se actualizó y no cubre ese monto. Revisa el saldo disponible e inténtalo de nuevo.");
+      }
       else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
@@ -576,7 +611,9 @@ function StorePage() {
 
   const withdrawalUi = useMemo(() => {
     const rawWalletUsd = Number.isFinite(Number(wallet.data ?? 0)) ? Math.max(0, Number(wallet.data ?? 0)) : 0;
-    const withdrawableUsd = Number(rawWalletUsd.toFixed(2));
+    // Solo centavos completos son retirables: se trunca, nunca se redondea
+    // hacia arriba, para no mostrar ni prometer más de lo que existe.
+    const withdrawableUsd = Math.floor(rawWalletUsd * 100 + 1e-9) / 100;
     const withdrawCoins = Math.max(0, Math.round(withdrawableUsd * 12500));
     const displayTiers = [TEST_WITHDRAWAL_USD, ...WITHDRAWAL_TIERS_USD];
     const nextTier = displayTiers.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
@@ -585,6 +622,9 @@ function StorePage() {
     return { withdrawableUsd, withdrawCoins, displayTiers, nextTier, unlockedTiers, tierProgress, testUsed: Boolean(testWithdrawalUsed) };
   }, [wallet.data, testWithdrawalUsed]);
   const { withdrawableUsd, withdrawCoins, nextTier, unlockedTiers, tierProgress } = withdrawalUi;
+  const hasWithdrawalDestination = destinationKind === "bank"
+    ? Boolean(bankName.trim() && bankAccountNumber.trim() && bankAccountHolder.trim())
+    : Boolean(accountDetails.trim());
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
@@ -900,7 +940,14 @@ function StorePage() {
                 size="sm"
                 className="gap-2"
                 disabled={testWithdrawalUsed || withdraw.isPending || withdrawableUsd < TEST_WITHDRAWAL_USD}
-                onClick={() => withdraw.mutate({ instant: true, amountOverride: TEST_WITHDRAWAL_USD })}
+                onClick={() => {
+                  setAmount(TEST_WITHDRAWAL_USD.toFixed(2));
+                  if (!hasWithdrawalDestination) {
+                    setPayoutModal({ open: true, amount: TEST_WITHDRAWAL_USD, instant: true });
+                    return;
+                  }
+                  withdraw.mutate({ instant: true, amountOverride: TEST_WITHDRAWAL_USD });
+                }}
               >
                 {withdraw.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
                 {testWithdrawalUsed ? "Ya usado" : "Probar retiro"}
@@ -922,7 +969,7 @@ function StorePage() {
                     key={tier}
                     type="button"
                     disabled={!unlocked || withdraw.isPending}
-                    onClick={() => { if (!unlocked) return; setAmount(tier.toFixed(2)); if (!accountDetails.trim()) setPayoutModal({ open: true, amount: Number(tier.toFixed(2)), instant: true }); }}
+                    onClick={() => { if (!unlocked) return; setAmount(tier.toFixed(2)); if (!hasWithdrawalDestination) setPayoutModal({ open: true, amount: Number(tier.toFixed(2)), instant: true }); }}
                     className={`min-w-0 overflow-hidden rounded-2xl border px-2.5 py-2 text-left transition ${
                       unlocked
                         ? "border-[#FFD700]/40 bg-[linear-gradient(135deg,rgba(255,215,0,0.16),rgba(0,0,0,0.25))] text-white hover:border-[#FFD700]/70"

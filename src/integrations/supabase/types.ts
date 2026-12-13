@@ -1455,6 +1455,30 @@ export type Database = {
       };
       Relationships: [];
     };
+    cupido_payout_accounts: {
+      Row: {
+        account_details: string;
+        country_code: string;
+        method: string;
+        updated_at: string;
+        user_id: string;
+      };
+      Insert: {
+        account_details: string;
+        country_code?: string;
+        method?: string;
+        updated_at?: string;
+        user_id: string;
+      };
+      Update: {
+        account_details?: string;
+        country_code?: string;
+        method?: string;
+        updated_at?: string;
+        user_id?: string;
+      };
+      Relationships: [];
+    };
     cupido_withdrawals: {
       Row: {
         account_details: string;

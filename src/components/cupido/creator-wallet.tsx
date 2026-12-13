@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +23,7 @@ import {
   withdrawalDestinationKind,
   withdrawalMethods,
 } from "@/lib/cupido";
+import { savePayoutAccount, usePayoutAccount } from "@/lib/payout-account";
 
 const CREATOR_TIERS_USD = [1, 5, 10, 25, 50, 100, 250] as const;
 const COINS_PER_USD = 12500;
@@ -48,6 +49,17 @@ export function CreatorWalletPanel() {
   const [method, setMethod] = useState("PayPal");
   const [destination, setDestination] = useState("");
   const destinationKind = withdrawalDestinationKind(method);
+
+  const payoutAccount = usePayoutAccount(viewerId);
+  const payoutPrefilledRef = useRef(false);
+  useEffect(() => {
+    const saved = payoutAccount.data;
+    if (!saved || payoutPrefilledRef.current) return;
+    payoutPrefilledRef.current = true;
+    setCountry(saved.country_code || "DO");
+    setMethod(saved.method || "PayPal");
+    setDestination(saved.account_details);
+  }, [payoutAccount.data]);
 
   const balance = useQuery({
     queryKey: ["cupido-creator-balance", viewerId],
@@ -101,7 +113,6 @@ export function CreatorWalletPanel() {
         throw new Error(value > 0 && value <= 0.5 ? "MINIMUM_WITHDRAWAL_USD_0_01" : `El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)}.`);
       }
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
-      if (value > (balance.data ?? 0) + 1e-9) throw new Error("No tienes saldo suficiente en tu Billetera Creador.");
       if (destinationKind === "email" && !isValidWithdrawalEmail(target)) throw new Error("Ingresa un correo electrónico válido para el método seleccionado.");
       if (destinationKind === "email-or-phone" && !isValidWithdrawalEmail(target) && !isValidWithdrawalPhone(target)) throw new Error("Ingresa un correo válido o un teléfono con código de país.");
       if (destinationKind === "crypto" && !isValidCryptoWithdrawalDestination(target)) throw new Error("Ingresa una dirección de billetera válida, sin espacios.");
@@ -115,26 +126,32 @@ export function CreatorWalletPanel() {
       });
       if (error) throw error;
       if (!data) throw new Error("No se recibió la confirmación del retiro.");
-      return value;
+      return { value, destination: target };
     },
-    onSuccess: (value) => {
-      setDestination("");
+    onSuccess: ({ value, destination: savedDestination }) => {
+      if (viewerId) void savePayoutAccount(viewerId, country, method, savedDestination);
       void queryClient.invalidateQueries({ queryKey: ["cupido-creator-balance", viewerId] });
       void queryClient.invalidateQueries({ queryKey: ["cupido-creator-withdrawals", viewerId] });
+      void queryClient.invalidateQueries({ queryKey: ["cupido-payout-account", viewerId] });
       toast.success(`Solicitud de US$${value.toFixed(2)} enviada desde tu Billetera Creador.`);
     },
     onError: (error) => {
       const message = readableErrorMessage(error, "No se pudo solicitar el retiro de Creador.");
-      if (message.includes("INSUFFICIENT_CREATOR_BALANCE") || message.includes("No tienes saldo")) toast.error("Tu saldo de Creador no alcanza para ese monto.");
+      if (message.includes("INSUFFICIENT_CREATOR_BALANCE") || message.includes("No tienes saldo")) {
+        void queryClient.invalidateQueries({ queryKey: ["cupido-creator-balance", viewerId] });
+        toast.error("Tu saldo de Creador no alcanza para ese monto. Revisa el saldo disponible e inténtalo de nuevo.");
+      }
       else if (message.includes("MINIMUM_WITHDRAWAL")) toast.error(`El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)}.`);
       else toast.error(message);
     },
   });
 
   const creatorUsd = balance.data ?? 0;
+  // Solo centavos completos son retirables: truncar, nunca redondear arriba.
+  const withdrawableUsd = Math.floor(creatorUsd * 100 + 1e-9) / 100;
   const creatorCoins = Math.max(0, Math.round(creatorUsd * COINS_PER_USD));
-  const nextTier = CREATOR_TIERS_USD.find((tier) => tier > creatorUsd + 1e-9) ?? null;
-  const tierProgress = nextTier ? Math.min(100, (creatorUsd / nextTier) * 100) : 100;
+  const nextTier = CREATOR_TIERS_USD.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
+  const tierProgress = nextTier ? Math.min(100, (withdrawableUsd / nextTier) * 100) : 100;
   const rows = history.data ?? [];
   const paidUsd = rows.filter((item) => item.status === "pagado" || item.status === "approved").reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
   const pendingUsd = rows.filter((item) => !["pagado", "approved", "rejected"].includes(item.status)).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
@@ -162,19 +179,19 @@ export function CreatorWalletPanel() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
         <div className="rounded-2xl border border-fuchsia-300/25 bg-black/30 p-4">
           <p className="text-xs uppercase tracking-wide text-fuchsia-200/80">Saldo disponible</p>
-          <p className="mt-2 font-display text-4xl text-white">US${creatorUsd.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+          <p className="mt-2 font-display text-4xl text-white">US${withdrawableUsd.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
           <p className="mt-1 text-xs text-fuchsia-100/80">{creatorCoins.toLocaleString("es")} monedas equivalentes</p>
           <div className="mt-3 h-3 overflow-hidden rounded-full bg-black/40 ring-1 ring-fuchsia-300/30">
             <div className="h-full rounded-full bg-[linear-gradient(90deg,#a21caf_0%,#e879f9_60%,#fdf4ff_100%)] transition-[width] duration-500" style={{ width: `${tierProgress}%` }} />
           </div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-fuchsia-100/70">
-            <span>{nextTier ? `Faltan US$${(nextTier - creatorUsd).toFixed(2)} para US$${nextTier.toFixed(2)}` : "Nivel máximo desbloqueado"}</span>
+            <span>{nextTier ? `Faltan US$${(nextTier - withdrawableUsd).toFixed(2)} para US$${nextTier.toFixed(2)}` : "Nivel máximo desbloqueado"}</span>
             <span>{Math.round(tierProgress)}%</span>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-black/25 p-2">
               <p className="text-[10px] uppercase tracking-wide text-fuchsia-200/70">Disponible</p>
-              <p className="text-sm font-bold text-white">US${creatorUsd.toFixed(2)}</p>
+              <p className="text-sm font-bold text-white">US${withdrawableUsd.toFixed(2)}</p>
             </div>
             <div className="rounded-xl bg-black/25 p-2">
               <p className="text-[10px] uppercase tracking-wide text-fuchsia-200/70">Pendiente</p>
