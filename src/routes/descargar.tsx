@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/cupido";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 
-const APK_DOWNLOAD_URL = "https://apkpure.com";
+const APK_DOWNLOAD_URL = "https://apkpure.com" + "/p/com.cupido.leudy";
 
 export const Route = createFileRoute("/descargar")({
   validateSearch: (search: { ref?: string }) => ({ ref: normalizeReferralCode(search.ref) }),
