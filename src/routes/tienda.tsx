@@ -462,11 +462,10 @@ function StorePage() {
     mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
       const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
       if (value <= TEST_WITHDRAWAL_USD && testWithdrawalUsed) throw new Error("TEST_WITHDRAWAL_ALREADY_USED");
-      let destination = accountDetails.trim(); if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) { setPayoutModal({ open: true, amount: value, instant: Boolean(input?.instant) }); throw new Error("PAYOUT_DETAILS_MODAL_OPENED"); } }
+      let destination = accountDetails.trim();
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
-        throw new Error(method.toLowerCase().includes("payoneer")
-          ? "Ingresa un correo electrónico válido para Payoneer."
-          : "Ingresa un correo electrónico de PayPal válido.");
+        setPayoutModal({ open: true, amount: value, instant: Boolean(input?.instant) });
+        throw new Error("PAYOUT_DETAILS_MODAL_OPENED");
       }
       if (destinationKind === "email-or-phone" && !isValidWithdrawalEmail(destination) && !isValidWithdrawalPhone(destination)) {
         throw new Error("Para Zelle, ingresa un correo válido o un teléfono con código de país.");
