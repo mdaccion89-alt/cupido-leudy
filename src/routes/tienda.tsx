@@ -462,7 +462,7 @@ function StorePage() {
     mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
       const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
       if (value <= TEST_WITHDRAWAL_USD && testWithdrawalUsed) throw new Error("TEST_WITHDRAWAL_ALREADY_USED");
-      let destination = accountDetails.trim();
+      let destination = accountDetails.trim(); if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) { const prompted = typeof window !== "undefined" ? window.prompt("Escribe tu correo de PayPal para enviarte el pago:") : null; if (prompted && isValidWithdrawalEmail(prompted.trim())) { destination = prompted.trim(); setAccountDetails(destination); } }
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
         throw new Error(method.toLowerCase().includes("payoneer")
           ? "Ingresa un correo electrónico válido para Payoneer."
