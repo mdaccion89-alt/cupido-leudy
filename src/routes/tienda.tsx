@@ -77,7 +77,7 @@ function StorePage() {
   const [amount, setAmount] = useState("0.01");
   const [country, setCountry] = useState("DO");
   const [method, setMethod] = useState("PayPal");
-  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 0.01, instant: true });
+  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 0.01, instant: false });
   const [bankName, setBankName] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankAccountHolder, setBankAccountHolder] = useState("");
@@ -520,7 +520,7 @@ function StorePage() {
         });
         withdrawalId = instant.data ?? null;
         error = instant.error;
-        if (error && (error.code === "PGRST202" || /could not find the function/i.test(error.message) || (value <= TEST_WITHDRAWAL_USD + 1e-9 && /INSTANT_DAILY_LIMIT_REACHED/.test(error.message)))) {
+        if (error && (error.code === "PGRST202" || /could not find the function/i.test(error.message) || /INSTANT_DAILY_LIMIT_REACHED/.test(error.message))) {
           const fallback = await rpcClient.rpc("cupido_request_withdrawal", {
             _amount: value,
             _country_code: country,
@@ -579,7 +579,10 @@ function StorePage() {
       else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
-      else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return; else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
+      else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return; else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) {
+        void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
+        toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
+      }
       else toast.error(message);
     },
   });
@@ -969,7 +972,7 @@ function StorePage() {
                     key={tier}
                     type="button"
                     disabled={!unlocked || withdraw.isPending}
-                    onClick={() => { if (!unlocked) return; setAmount(tier.toFixed(2)); if (!hasWithdrawalDestination) setPayoutModal({ open: true, amount: Number(tier.toFixed(2)), instant: true }); }}
+                    onClick={() => { if (!unlocked) return; setAmount(tier.toFixed(2)); if (!hasWithdrawalDestination) setPayoutModal({ open: true, amount: Number(tier.toFixed(2)), instant: false }); }}
                     className={`min-w-0 overflow-hidden rounded-2xl border px-2.5 py-2 text-left transition ${
                       unlocked
                         ? "border-[#FFD700]/40 bg-[linear-gradient(135deg,rgba(255,215,0,0.16),rgba(0,0,0,0.25))] text-white hover:border-[#FFD700]/70"
@@ -1066,7 +1069,7 @@ function StorePage() {
           </div>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Button className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ instant: true, amountOverride: Number(amount) })}>
-              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Retirar US${(Number.isFinite(Number(amount)) ? Number(amount) : minimumWithdrawal).toFixed(2)} al instante
+              {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Retirar US${(Number.isFinite(Number(amount)) ? Number(amount) : minimumWithdrawal).toFixed(2)} ahora
             </Button>
             <Button variant="outline" className="sm:flex-1" disabled={withdraw.isPending} onClick={() => withdraw.mutate({})}>
               {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro
