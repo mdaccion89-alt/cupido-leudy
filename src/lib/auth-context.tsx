@@ -6,6 +6,7 @@ import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { clearStoredReferral, getStoredReferral } from "@/lib/referral";
 import { toast } from "sonner";
 
 type AuthState = { session: Session | null; loading: boolean; onlineUserIds: string[] };
@@ -190,6 +191,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router, queryClient]);
 
   const viewerId = state.session?.user.id ?? null;
+
+  useEffect(() => {
+    if (!viewerId) return;
+    const code = getStoredReferral();
+    if (!code) return;
+    const attemptedKey = `cupido-referral-claimed:${viewerId}:${code}`;
+    let attempted = false;
+    try {
+      attempted = Boolean(localStorage.getItem(attemptedKey));
+    } catch {
+      attempted = false;
+    }
+    if (attempted) {
+      clearStoredReferral();
+      return;
+    }
+    let cancelled = false;
+    void supabase.rpc("cupido_claim_referral", { _code: code }).then(({ data, error }) => {
+      if (cancelled || error) return;
+      clearStoredReferral();
+      try {
+        localStorage.setItem(attemptedKey, "1");
+      } catch {
+        // ignore storage write errors
+      }
+      if (data === true) {
+        toast.success("¡Invitación aplicada! Recibiste 50 monedas 🎁");
+        void queryClient.invalidateQueries({ queryKey: ["cupido-referrals"] });
+        void queryClient.invalidateQueries({ queryKey: ["account", viewerId] });
+        void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
+        void queryClient.invalidateQueries({ queryKey: ["cupido-balance", viewerId] });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [viewerId, queryClient]);
 
   useEffect(() => {
     if (!viewerId) {

@@ -37,6 +37,9 @@ export function ReferralCard({ userId }: { userId: string }) {
       .channel(`cupido-referrals-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "cupido_referrals", filter: `referrer_id=eq.${userId}` }, () => {
         void queryClient.invalidateQueries({ queryKey: ["cupido-referrals", userId] });
+        void queryClient.invalidateQueries({ queryKey: ["account", userId] });
+        void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", userId] });
+        void queryClient.invalidateQueries({ queryKey: ["cupido-balance", userId] });
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };

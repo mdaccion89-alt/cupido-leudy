@@ -36,6 +36,8 @@ export type FeedPost = {
   is_promoted: boolean;
   email: string | null;
   is_super_admin: boolean;
+  start_time?: number | null;
+  end_time?: number | null;
 };
 
 export type FeedResult = {

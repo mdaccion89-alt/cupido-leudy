@@ -37,7 +37,6 @@ import {
   type FeedPost,
   type PostComment,
 } from "@/lib/posts";
-import { isDemoPostId, mergeDemoVideos } from "@/lib/demo-videos";
 
 type TikTokFeedProps = { initialPostId?: string | undefined; searchTerm?: string | undefined; embedded?: boolean | undefined };
 
@@ -112,7 +111,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
     queryKey: ["cupido-tiktok-feed", viewerId, followingOnly, searchTerm?.trim() ?? ""],
     queryFn: async () => {
       const result = await fetchFeed({ viewerId, videoOnly: true, limit: 80, followingOnly, searchTerm });
-      return { ...result, posts: mergeDemoVideos(result.posts ?? [], 80) };
+      return result;
     },
     staleTime: 0,
   });
@@ -248,7 +247,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
         void video.play().catch(() => undefined);
       });
     });
-    if (currentPost && !isDemoPostId(currentPost.id)) void registerPostView(currentPost.id).catch(() => undefined);
+    if (currentPost) void registerPostView(currentPost.id).catch(() => undefined);
   }, [currentIndex, currentPost?.id, muted]);
 
   useEffect(() => {
@@ -286,7 +285,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
   }, [feed.data, initialPostId]);
 
   const awardVideoCoins = async (postId: string) => {
-    if (!viewerId || isDemoPostId(postId)) return;
+    if (!viewerId) return;
     const dayKey = new Date().toISOString().slice(0, 10);
     const storageKey = `cupido-video-reward:${viewerId}:${dayKey}:${postId}`;
     if (rewardClaimedRef.current.has(storageKey)) return;
@@ -363,7 +362,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
 
   const likeMutation = useMutation({
     mutationFn: async (post: FeedPost) => {
-      if (isDemoPostId(post.id)) return !(likedLocal[post.id] ?? likedIds.has(post.id));
       return togglePostLike(post.id, likedIds.has(post.id));
     },
     onMutate: (post) => {
@@ -390,7 +388,6 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
 
   const saveMutation = useMutation({
     mutationFn: async (post: FeedPost) => {
-      if (isDemoPostId(post.id)) return !(savedLocal[post.id] ?? savedIds.has(post.id));
       return togglePostSave(post.id, savedIds.has(post.id));
     },
     onMutate: (post) => {
