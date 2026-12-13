@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/cupido";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 
-const APK_DOWNLOAD_URL = "https://github.com/mdaccion89-alt/cupido-leudy/releases/download/v3.1/app-debug.apk";
+const APK_DOWNLOAD_URL = "https://apkpure.com";
 
 export const Route = createFileRoute("/descargar")({
   validateSearch: (search: { ref?: string }) => ({ ref: normalizeReferralCode(search.ref) }),
@@ -80,7 +80,7 @@ function DownloadPage() {
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-400/10 text-rose-200"><Download className="size-5" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Instalando paquete oficial v3.1...</p>
-                <p className="mt-1 text-xs text-white/50">{downloadStarted ? "Toca Abrir arriba en tu celular para instalar y cobrar tu bono doble." : "Preparando descarga directa del APK oficial…"}</p>
+                <p className="mt-1 text-xs text-white/50">{downloadStarted ? "Abre la tienda oficial de APKPure para descargar e instalar la app y cobrar tu bono doble." : "Preparando descarga directa del APK oficial…"}</p>
               </div>
             </div>
             <div className="download-progress-track mt-4" role="progressbar" aria-label="Preparando la descarga" aria-valuemin={0} aria-valuemax={100}>
@@ -89,7 +89,7 @@ function DownloadPage() {
           </div>
 
           <a href={APK_DOWNLOAD_URL} download="cupido-leudy-android.apk" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FFD700] via-amber-400 to-yellow-300 px-4 text-sm font-extrabold text-black shadow-[0_10px_32px_rgba(255,215,0,0.4)] shadow-[0_10px_32px_rgba(244,63,94,0.25)] transition hover:brightness-110 active:scale-[0.99]">
-            <Download className="size-4" /> DESCARGAR E INSTALAR APP AHORA
+            <Download className="size-4" /> DESCARGAR EN APKPURE OFICIAL
           </a>
         </div>
 
