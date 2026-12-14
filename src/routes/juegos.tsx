@@ -41,6 +41,8 @@ const MONETAG_COOLDOWN_MS = 10 * 60 * 1000;
 const CPX_APP_ID = "PENDING_APPROVAL";
 const COINS_PER_USD_CENT = 125; // 125 monedas = $0.01 USD
 const DICE_COOLDOWN_MS = 60_000;
+const BITLABS_TOKEN = "b9d4165e-78e8-4838-a3d8-ab3d0d418881";
+const BITLABS_WALL_BASE = "https://web.bitlabs.ai/";
 
 function coinsToUsd(coins: number) {
   return (coins / COINS_PER_USD_CENT) * 0.01;
@@ -58,6 +60,7 @@ const DEFAULT_PROVIDER_BRANDS: Record<string, ProviderBrand> = {
   theoremreach: { name: "TheoremReach", description: "Encuestas de marcas reales. Responde y gana por cada estudio.", logoUrl: "", enabled: true },
   cpx: { name: "CPX Research", description: "Encuestas premium de alta calidad. Se activa al aprobar la app.", logoUrl: "", enabled: true },
   monetag: { name: "Monetag", description: "Abre el patrocinador y recibe bono instantáneo por visita válida.", logoUrl: "", enabled: true },
+  bitlabs: { name: "BitLabs", description: "Encuestas y ofertas premium. Responde y cobra monedas al instante.", logoUrl: "", enabled: true },
 };
 
 function readProviderBranding(sections: unknown): Record<string, ProviderBrand> {
@@ -101,6 +104,10 @@ function withSubId(url: string, userId: string) {
   if (trimmed.includes("{subid}")) return trimmed.replaceAll("{subid}", encodeURIComponent(userId));
   const sep = trimmed.includes("?") ? "&" : "?";
   return `${trimmed}${sep}subid=${encodeURIComponent(userId)}`;
+}
+
+function bitlabsWallUrl(userId: string) {
+  return `${BITLABS_WALL_BASE}?uid=${encodeURIComponent(userId)}&token=${encodeURIComponent(BITLABS_TOKEN)}`;
 }
 
 function updateLocalCredits(queryClient: ReturnType<typeof useQueryClient>, userId: string, balance: number) {
@@ -185,6 +192,7 @@ function JuegosPage() {
   const theoremBrand = brands.theoremreach ?? DEFAULT_PROVIDER_BRANDS.theoremreach;
   const cpxBrand = brands.cpx ?? DEFAULT_PROVIDER_BRANDS.cpx;
   const monetagBrand = brands.monetag ?? DEFAULT_PROVIDER_BRANDS.monetag;
+  const bitlabsBrand = brands.bitlabs ?? DEFAULT_PROVIDER_BRANDS.bitlabs;
   const theoremReachUrl = session?.user?.id ? `${THEOREMREACH_URL}?api_key=${THEOREMREACH_API_KEY}&user_id=${encodeURIComponent(session.user.id)}` : THEOREMREACH_URL;
 
   useEffect(() => {
@@ -224,6 +232,15 @@ function JuegosPage() {
       }
     } catch { /* best-effort credit */ }
     await openOfferwall(MONETAG_URL);
+  };
+
+  const openBitlabs = async () => {
+    if (!session?.user?.id) { toast.error("Inicia sesión para abrir las tareas."); return; }
+    const url = bitlabsWallUrl(session.user.id);
+    try {
+      if (Capacitor.isNativePlatform()) await Browser.open({ url });
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch { window.open(url, "_blank", "noopener,noreferrer"); }
   };
 
   const balanceNum = typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance : 0;
@@ -453,6 +470,23 @@ function JuegosPage() {
             <p className="mt-1 text-xs leading-relaxed text-white/60">{monetagBrand.description}</p>
             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-amber-100">
               <span className="flex items-center gap-1"><Zap className="size-3.5" /> Bono +10</span>
+              <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
+            </div>
+          </button>
+          )}
+
+          {bitlabsBrand.enabled && (
+          <button type="button" onClick={() => void openBitlabs()} disabled={!session} className="group relative overflow-hidden rounded-2xl border border-violet-300/20 bg-[linear-gradient(160deg,rgba(139,92,246,0.22),rgba(16,10,26,0.85))] p-4 text-left transition hover:-translate-y-0.5 hover:border-violet-300/40 disabled:opacity-60">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              {bitlabsBrand.logoUrl
+                ? <img src={bitlabsBrand.logoUrl} alt={bitlabsBrand.name} className="size-12 rounded-2xl border border-white/10 bg-black/30 object-cover" />
+                : <div className="grid size-12 place-items-center rounded-2xl bg-violet-500 text-lg font-black text-white shadow-lg shadow-violet-900/30">BL</div>}
+              <span className="rounded-full bg-violet-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-violet-200">Encuestas</span>
+            </div>
+            <p className="text-base font-bold text-white">{bitlabsBrand.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">{bitlabsBrand.description}</p>
+            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-violet-100">
+              <span className="flex items-center gap-1"><Coins className="size-3.5" /> Pago por encuesta</span>
               <span className="flex items-center gap-1 opacity-80 group-hover:opacity-100">Abrir <ArrowUpRight className="size-3.5" /></span>
             </div>
           </button>

@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import express from "express";
@@ -762,6 +763,159 @@ app.all("/api/offerwall/postback", async (req, res) => {
       error: error instanceof Error ? error.message : error,
     });
     res.status(502).type("text/plain").send("0");
+  }
+});
+
+// BitLabs postback (Encuestas & Ofertas). BitLabs appends &hash=<hex HMAC-SHA1>
+// of the complete callback URL (everything before &hash=) keyed with the app's
+// Server-to-Server secret. We verify it, then credit through
+// cupido_credit_bitlabs_postback, which is idempotent per transaction id.
+const BITLABS_S2S_KEY =
+  process.env.BITLABS_S2S_KEY || "nf4DlZSlJuy3ycGAJCMHCvMV8HjJgr8Z";
+
+function secureCompareHex(expected, received) {
+  if (typeof expected !== "string" || typeof received !== "string") return false;
+  if (expected.length !== received.length) return false;
+  try {
+    return timingSafeEqual(
+      Buffer.from(expected, "utf8"),
+      Buffer.from(received, "utf8"),
+    );
+  } catch {
+    return false;
+  }
+}
+
+// BitLabs signs the whole URL exactly as it arrived, so rebuild a few equivalent
+// absolute forms (proxies can rewrite proto/host) and accept any whose HMAC
+// matches. Every candidate is derived from the same received path + query.
+function bitlabsSignatureBases(req) {
+  const original =
+    typeof req.originalUrl === "string" ? req.originalUrl : req.url || "";
+  const marker = original.indexOf("&hash=");
+  const base = marker === -1 ? original : original.slice(0, marker);
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim();
+  const forwardedHost = String(
+    req.headers["x-forwarded-host"] || req.headers.host || "",
+  )
+    .split(",")[0]
+    .trim();
+  const proto = forwardedProto || "https";
+  const candidates = new Set([base]);
+  if (forwardedHost) candidates.add(`${proto}://${forwardedHost}${base}`);
+  if (req.headers.host) {
+    const host = String(req.headers.host).split(",")[0].trim();
+    candidates.add(`https://${host}${base}`);
+  }
+  return [...candidates];
+}
+
+function verifyBitlabsSignature(req, receivedHash) {
+  if (!receivedHash) return { ok: true, verified: false };
+  const wanted = receivedHash.toLowerCase();
+  for (const base of bitlabsSignatureBases(req)) {
+    const expected = createHmac("sha1", BITLABS_S2S_KEY)
+      .update(base)
+      .digest("hex");
+    if (secureCompareHex(expected, wanted)) return { ok: true, verified: true };
+  }
+  return { ok: false, verified: true };
+}
+
+async function creditBitlabsCompletion(payload) {
+  const response = await fetch(
+    `${OFFERWALL_SUPABASE_URL}/rest/v1/rpc/cupido_credit_bitlabs_postback`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        apikey: OFFERWALL_SUPABASE_KEY,
+        authorization: `Bearer ${OFFERWALL_SUPABASE_KEY}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(`SUPABASE_RPC_${response.status}:${text.slice(0, 400)}`);
+  }
+  return text;
+}
+
+// Respond 200 (incl. duplicates) so BitLabs stops retrying; non-2xx retries later.
+app.all("/api/postback/bitlabs", async (req, res) => {
+  const params = parseOfferwallParams(req);
+  const userId = offerwallFirst(params, [
+    "uid",
+    "user_id",
+    "userid",
+    "subid",
+    "sub_id",
+  ]);
+  const transactionId = offerwallFirst(params, [
+    "tx",
+    "transaction_id",
+    "trans_id",
+    "transactionid",
+  ]);
+  const coins = Math.round(
+    offerwallNumber(
+      offerwallFirst(params, ["val", "value", "coins", "reward", "currency"]),
+    ),
+  );
+  const payout = offerwallNumber(
+    offerwallFirst(params, ["raw", "usd", "payout", "amount_usd"]),
+  );
+  const campaignName = offerwallFirst(params, [
+    "campaign_name",
+    "campaign",
+    "offer_name",
+    "offer",
+    "task_name",
+  ]);
+  const activity = offerwallFirst(params, [
+    "type",
+    "activity",
+    "activity_type",
+    "event",
+  ]).toUpperCase();
+  const receivedHash = offerwallFirst(params, ["hash"]);
+
+  const signature = verifyBitlabsSignature(req, receivedHash);
+  if (!signature.ok) {
+    console.warn("[bitlabs] rejected: invalid hash", { userId, transactionId });
+    res.status(403).type("text/plain").send("invalid_hash");
+    return;
+  }
+  if (!userId || !transactionId) {
+    res.status(400).type("text/plain").send("missing_params");
+    return;
+  }
+  // Screen-outs and reconciliations carry no positive reward for the user.
+  if (coins <= 0 || activity === "SCREENOUT" || activity === "RECONCILIATION") {
+    res.status(200).type("text/plain").send("OK");
+    return;
+  }
+
+  try {
+    await creditBitlabsCompletion({
+      _user_id: userId,
+      _coins: coins,
+      _transaction_id: transactionId,
+      _payout: payout,
+      _campaign_name: campaignName || null,
+      _secret: BITLABS_S2S_KEY,
+    });
+    res.status(200).type("text/plain").send("OK");
+  } catch (error) {
+    console.error("[bitlabs] postback failed", {
+      userId,
+      transactionId,
+      error: error instanceof Error ? error.message : error,
+    });
+    res.status(502).type("text/plain").send("retry");
   }
 });
 
