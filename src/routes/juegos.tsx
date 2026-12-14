@@ -218,20 +218,23 @@ function JuegosPage() {
 
   const openMonetag = async () => {
     if (!session?.user?.id) { toast.error("Inicia sesión para abrir las tareas."); return; }
+    const key = `monetag-last-${session.user.id}`;
+    const last = Number(window.localStorage.getItem(key) ?? 0);
+    if (Date.now() - last < MONETAG_COOLDOWN_MS) {
+      const mins = Math.ceil((MONETAG_COOLDOWN_MS - (Date.now() - last)) / 60000);
+      toast.info(`Monetag disponible de nuevo en ~${mins} min.`);
+      return;
+    }
+    window.localStorage.setItem(key, String(Date.now()));
+    // Abrir primero de forma síncrona para conservar el gesto del usuario en la web
+    // (evita que el navegador bloquee el popup). En móvil sigue usando Browser.open igual.
+    const opening = openOfferwall(MONETAG_URL);
     try {
-      const key = `monetag-last-${session.user.id}`;
-      const last = Number(window.localStorage.getItem(key) ?? 0);
-      if (Date.now() - last < MONETAG_COOLDOWN_MS) {
-        const mins = Math.ceil((MONETAG_COOLDOWN_MS - (Date.now() - last)) / 60000);
-        toast.info(`Monetag disponible de nuevo en ~${mins} min.`);
-      } else {
-        window.localStorage.setItem(key, String(Date.now()));
-        const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: "monetag", _coins: MONETAG_REWARD, _label: "Monetag" });
-        if (!claim.error) { setLastReward({ game: "monetag", coins: MONETAG_REWARD }); toast.success(`+${MONETAG_REWARD} monedas (US$${coinsToUsd(MONETAG_REWARD).toFixed(3)}) por abrir Monetag.`); void refresh(); }
-        else toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
-      }
+      const claim = await rpcClient.rpc("cupido_claim_game_reward", { _game_type: "monetag", _coins: MONETAG_REWARD, _label: "Monetag" });
+      if (!claim.error) { setLastReward({ game: "monetag", coins: MONETAG_REWARD }); toast.success(`+${MONETAG_REWARD} monedas (US$${coinsToUsd(MONETAG_REWARD).toFixed(3)}) por abrir Monetag.`); void refresh(); }
+      else toast.error("No se pudo acreditar la recompensa de Monetag. Intenta de nuevo.");
     } catch { /* best-effort credit */ }
-    await openOfferwall(MONETAG_URL);
+    await opening;
   };
 
   const openBitlabs = async () => {
