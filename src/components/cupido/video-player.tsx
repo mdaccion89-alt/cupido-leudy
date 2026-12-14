@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { mediaFilterCss, type MediaFilterId } from "@/lib/media-filters";
+import { getYouTubeEmbedUrl } from "@/lib/youtube";
 
 type CupidoVideoPlayerProps = {
   src: string;
@@ -30,6 +31,21 @@ export function CupidoVideoPlayer({
   filter = "normal",
 }: CupidoVideoPlayerProps) {
   const [muted, setMuted] = useState(initialMuted || autoPlay);
+  const youtubeEmbed = getYouTubeEmbedUrl(src);
+
+  if (youtubeEmbed) {
+    return (
+      <div className={`relative bg-black ${className.includes("aspect-") ? "" : "h-full w-full"} ${className}`}>
+        <iframe
+          src={`${youtubeEmbed}&autoplay=${autoPlay ? 1 : 0}&mute=${muted ? 1 : 0}`}
+          title="YouTube Short de Cupido Leudy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="h-full w-full border-0"
+        />
+      </div>
+    );
+  }
 
   return (
     <div

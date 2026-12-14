@@ -19,6 +19,7 @@ import { useAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth-context";
 import { mediaFilterCss } from "@/lib/media-filters";
 import { downloadBlob, safeFilename } from "@/lib/download";
+import { getYouTubeEmbedUrl } from "@/lib/youtube";
 import {
   addComment,
   databaseErrorMessage,
@@ -588,10 +589,23 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
           const isLiked = likedLocal[post.id] ?? likedIds.has(post.id);
           const isSaved = savedLocal[post.id] ?? savedIds.has(post.id);
           const isFollowingAuthor = following.data?.has(post.user_id) ?? false;
+          const isActiveSlide = index === currentIndex;
+          const youtubeEmbed = getYouTubeEmbedUrl(post.media_url);
           const likeCount = Math.max(0, displayedLikeCount(post) + (isLiked === likedIds.has(post.id) ? 0 : isLiked ? 1 : -1));
           return (
             <section key={post.id} data-video-slide={index} className="relative flex h-full w-full snap-start items-center justify-center overflow-hidden">
               {Math.abs(index - currentIndex) <= 1 ? (
+                youtubeEmbed ? (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black">
+                    <iframe
+                      src={`${youtubeEmbed}${isActiveSlide ? "&autoplay=1" : ""}&mute=${muted ? 1 : 0}`}
+                      title={post.title || post.caption || "YouTube Short de Cupido Leudy"}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      className="h-full max-h-full w-auto max-w-full border-0 [aspect-ratio:9/16]"
+                    />
+                  </div>
+                ) : (
                 <video
                   ref={(element) => { videoRefs.current[index] = element; }}
                   src={post.media_url}
@@ -619,6 +633,7 @@ export function TikTokFeed({ initialPostId, searchTerm, embedded = false }: TikT
                   className="absolute inset-0 m-auto h-full max-h-full w-full max-w-full bg-black object-contain [transform:translateZ(0)]"
                   style={{ filter: mediaFilterCss(post.filter_name), willChange: "transform" }}
                 />
+                )
               ) : (
                 <div className="absolute inset-0 bg-black" aria-hidden="true" />
               )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, Gift, Loader2, ShieldCheck, Wallet, X } from "lucide-react";
+import { Check, Eye, EyeOff, Gift, Loader2, ShieldCheck, Wallet, X, Youtube } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,8 @@ import { AdminBoostedViewsEditor } from "@/components/cupido/admin-boosted-views
 import { supabase } from "@/integrations/supabase/client";
 import { countryFlag, countryName } from "@/lib/cupido";
 import { useAuth } from "@/lib/auth-context";
-import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
+import { SUPREME_ADMIN_EMAIL, createPost } from "@/lib/posts";
+import { getYouTubeId, getYouTubeShortUrl } from "@/lib/youtube";
 
 const LIVE_POSES = ["Frente", "Derecha", "Izquierda"];
 
@@ -89,6 +90,8 @@ export function CupidoAdminPanel() {
   const [paypalSaved, setPaypalSaved] = useState(false);
   const [paypalError, setPaypalError] = useState("");
   const [showPaypalSecret, setShowPaypalSecret] = useState(false);
+  const [youtubeLinks, setYoutubeLinks] = useState("");
+  const [importingYoutube, setImportingYoutube] = useState(false);
 
   const updatePaypal = (patch: Partial<PaypalBusinessInput>) => {
     setPaypalSaved(false);
@@ -351,8 +354,80 @@ export function CupidoAdminPanel() {
     return data?.signedUrl ?? "";
   };
 
+  const pendingYouTubeIds = [...new Set(
+    youtubeLinks
+      .split(/[\s,]+/)
+      .map((token) => getYouTubeId(token))
+      .filter((id): id is string => Boolean(id)),
+  )];
+
+  const importYouTubeShorts = async () => {
+    const userId = session?.user.id;
+    if (!userId) {
+      toast.error("Inicia sesión para importar shorts.");
+      return;
+    }
+    if (!pendingYouTubeIds.length) {
+      toast.error("Pega al menos un enlace válido de YouTube Shorts.");
+      return;
+    }
+    setImportingYoutube(true);
+    let created = 0;
+    const failed: string[] = [];
+    try {
+      for (const id of pendingYouTubeIds) {
+        const url = getYouTubeShortUrl(id);
+        if (!url) continue;
+        try {
+          await createPost({ userId, caption: "", title: "", url, kind: "video" });
+          created += 1;
+        } catch (error) {
+          console.error("[admin] No se pudo importar el short de YouTube.", id, error);
+          failed.push(id);
+        }
+      }
+      if (created) {
+        toast.success(created === 1 ? "Short publicado en el feed vertical." : `${created} shorts publicados en el feed vertical.`);
+        setYoutubeLinks("");
+        void queryClient.invalidateQueries({ queryKey: ["cupido-tiktok-feed"] });
+        void queryClient.invalidateQueries({ queryKey: ["cupido-media"] });
+      }
+      if (failed.length) toast.error(`${failed.length} enlace(s) no se pudieron publicar.`);
+    } finally {
+      setImportingYoutube(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <section className="rounded-3xl border border-red-400/25 bg-gradient-to-br from-red-500/[0.10] to-white/[0.02] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Youtube className="size-5 text-red-300" />
+            <div>
+              <h2 className="font-display text-lg text-white">Importar YouTube Shorts</h2>
+              <p className="text-xs text-muted-foreground">Pega uno o varios enlaces (uno por línea) y publícalos todos de una vez en el feed vertical.</p>
+            </div>
+          </div>
+          <span className="rounded-full bg-red-400/15 px-3 py-1 text-xs font-semibold text-red-200">
+            {pendingYouTubeIds.length ? `${pendingYouTubeIds.length} enlace(s) detectados` : "Sin enlaces"}
+          </span>
+        </div>
+        <textarea
+          value={youtubeLinks}
+          onChange={(event) => setYoutubeLinks(event.target.value)}
+          rows={6}
+          placeholder={"https://www.youtube.com/shorts/ID\nhttps://www.youtube.com/watch?v=ID\nhttps://youtu.be/ID"}
+          className="mt-4 w-full resize-y rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none focus:border-red-300/40"
+        />
+        <p className="mt-2 text-[11px] text-muted-foreground">Detecta enlaces de shorts, watch y youtu.be. Los duplicados se publican una sola vez.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button onClick={() => void importYouTubeShorts()} disabled={importingYoutube || !pendingYouTubeIds.length}>
+            {importingYoutube ? <Loader2 className="size-4 animate-spin" /> : <Youtube className="size-4" />}
+            {importingYoutube ? "Publicando..." : "Publicar todos"}
+          </Button>
+        </div>
+      </section>
       {canManagePaypal && (
         <section id="cupido-paypal-live-settings" className="rounded-3xl border border-emerald-300/30 bg-gradient-to-br from-emerald-500/[0.08] to-white/[0.03] p-5 shadow-lg shadow-emerald-950/15">
           <div className="flex flex-wrap items-center justify-between gap-3">

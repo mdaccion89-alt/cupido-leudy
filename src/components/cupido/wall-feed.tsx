@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe2, Hash, Play, Plus, Upload, Users } from "lucide-react";
+import { Globe2, Hash, Loader2, Play, Plus, Upload, Users, Youtube } from "lucide-react";
 import { toast } from "sonner";
 import { MediaCard } from "@/components/cupido/media-card";
 import { MediaComposer } from "@/components/cupido/media-composer";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/posts";
 import { compressImageFile, isVideoFile, readVideoDuration, safeExtension, videoContentType, videoFileExtension } from "@/lib/storage";
 import { mediaFilterCss, type MediaFilterId } from "@/lib/media-filters";
+import { getYouTubeId, getYouTubeShortUrl } from "@/lib/youtube";
 
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "webp", "heic", "avif"];
 
@@ -84,6 +85,8 @@ export function WallFeed({
   const [uploading, setUploading] = useState(false);
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [selectedHashtag, setSelectedHashtag] = useState("");
+  const [youtubeLinks, setYoutubeLinks] = useState("");
+  const [importingYoutube, setImportingYoutube] = useState(false);
 
   const feed = useQuery({
     enabled: !composerOnly,
@@ -294,6 +297,39 @@ export function WallFeed({
     }
   };
 
+  const handleImportYouTube = async () => {
+    if (!viewerId) {
+      requireSession();
+      return;
+    }
+    const ids = [...new Set(youtubeLinks.split(/[\s,]+/).map((token) => getYouTubeId(token)).filter((id): id is string => Boolean(id)))];
+    if (!ids.length) {
+      toast.error("Pega al menos un enlace válido de YouTube Shorts.");
+      return;
+    }
+    setImportingYoutube(true);
+    try {
+      let created = 0;
+      for (const id of ids) {
+        const url = getYouTubeShortUrl(id);
+        if (!url) continue;
+        await createPost({ userId: viewerId, caption, title, url, kind: "video", filterName: "normal", hideLikes, hideComments });
+        created += 1;
+      }
+      setYoutubeLinks("");
+      setCaption("");
+      setTitle("");
+      toast.success(created === 1 ? "Short de YouTube importado al muro ❤️" : `${created} shorts de YouTube importados al muro ❤️`);
+      await invalidateFeed();
+      void queryClient.invalidateQueries({ queryKey: ["cupido-profile-posts"] });
+    } catch (error) {
+      console.error("[muro] No se pudieron importar los shorts de YouTube.", error);
+      toast.error(errorMessage(error, "No se pudieron importar los shorts de YouTube."));
+    } finally {
+      setImportingYoutube(false);
+    }
+  };
+
   const handleUpload = async (file: File | null, filter = mediaFilter) => {
     if (!file || !viewerId) return;
     if (!requireSession()) return;
@@ -473,6 +509,36 @@ export function WallFeed({
                 <p className="mb-2 text-xs font-medium text-white/70">Cámara / filtro</p>
                 <MediaComposer cameraOnly disabled={uploading} onFilterChange={setMediaFilter} onFile={(file, filter) => setDraft({ file, filter })} />
               </div>
+
+              <div id="cupido-youtube-import" className="rounded-2xl border border-red-400/30 bg-red-500/[0.06] p-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-9 place-items-center rounded-xl bg-red-500/15 text-red-200 ring-1 ring-red-300/25"><Youtube className="size-5" /></span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">Importar YouTube Shorts</p>
+                    <p className="text-[11px] text-white/55">Pega los enlaces y se publican en el feed vertical.</p>
+                  </div>
+                </div>
+                <textarea
+                  value={youtubeLinks}
+                  onChange={(event) => setYoutubeLinks(event.target.value)}
+                  rows={3}
+                  placeholder={"https://www.youtube.com/shorts/ID\nhttps://youtu.be/ID\nuno por línea o separados por coma"}
+                  className="mt-3 w-full resize-y rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none focus:border-red-300/40"
+                />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-white/50">Detecta shorts, watch y youtu.be. Usa el título y la descripción de la derecha.</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void handleImportYouTube()}
+                    disabled={importingYoutube || !viewerId || !youtubeLinks.trim()}
+                    className="gap-2 rounded-xl bg-gradient-to-r from-red-500 to-rose-500 text-white hover:brightness-110"
+                  >
+                    {importingYoutube ? <Loader2 className="size-4 animate-spin" /> : <Youtube className="size-4" />}
+                    {importingYoutube ? "Importando..." : "Importar Shorts"}
+                  </Button>
+                </div>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -547,8 +613,8 @@ export function WallFeed({
               )}
 
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="button" onClick={() => { if (draft) void handleUpload(draft.file, draft.filter); else void handleTextPost(); }} disabled={uploading || !viewerId || (!draft && !caption.trim())} className="h-11 flex-1 gap-2 rounded-xl bg-gradient-to-r from-rose-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_10px_30px_rgba(244,63,94,0.28)] hover:brightness-110">
-                  <Upload className="size-4" /> {uploading ? "Publicando..." : "Publicar ahora"}
+                <Button type="button" onClick={() => { if (draft) void handleUpload(draft.file, draft.filter); else if (youtubeLinks.trim()) void handleImportYouTube(); else void handleTextPost(); }} disabled={uploading || importingYoutube || !viewerId || (!draft && !youtubeLinks.trim() && !caption.trim())} className="h-11 flex-1 gap-2 rounded-xl bg-gradient-to-r from-rose-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_10px_30px_rgba(244,63,94,0.28)] hover:brightness-110">
+                  <Upload className="size-4" /> {uploading || importingYoutube ? "Publicando..." : "Publicar ahora"}
                 </Button>
                 {draft && <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={uploading} className="h-11 rounded-xl border-white/15 bg-white/5 text-white hover:bg-white/10">Quitar</Button>}
               </div>
