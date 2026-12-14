@@ -110,7 +110,7 @@ export function CreatorWalletPanel() {
       const value = Number(amount);
       const target = destination.trim();
       if (!Number.isFinite(value) || value < minimumWithdrawal) {
-        throw new Error(value > 0 && value <= 0.5 ? "MINIMUM_WITHDRAWAL_USD_0_01" : `El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)}.`);
+        throw new Error(`El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)}.`);
       }
       if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) throw new Error("El monto debe tener como máximo dos decimales.");
       if (destinationKind === "email" && !isValidWithdrawalEmail(target)) throw new Error("Ingresa un correo electrónico válido para el método seleccionado.");

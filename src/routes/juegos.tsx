@@ -229,7 +229,7 @@ function JuegosPage() {
   const balanceNum = typeof account.balance === "number" && Number.isFinite(account.balance) ? account.balance : 0;
   const balanceLabel = account.loading ? "..." : account.balanceUnavailable ? "—" : account.balance === Infinity ? "∞" : balanceNum.toLocaleString("es");
   const usdLabel = account.balance === Infinity ? "∞" : coinsToUsd(balanceNum).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const withdrawLevel = balanceNum >= 12500 ? "$1.00+" : balanceNum >= 6250 ? "$0.50" : balanceNum >= 2500 ? "$0.20" : balanceNum >= 125 ? "$0.01 (prueba)" : "Sin nivel";
+  const withdrawLevel = balanceNum >= 1250000 ? "$100.00" : balanceNum >= 625000 ? "$50.00" : balanceNum >= 312500 ? "$25.00" : balanceNum >= 125000 ? "$10.00" : balanceNum >= 62500 ? "$5.00" : balanceNum >= 31250 ? "$2.50" : balanceNum >= 15000 ? "$1.20" : "Sin nivel";
   const trivia = TRIVIA[triviaIndex];
 
   const refresh = async () => {

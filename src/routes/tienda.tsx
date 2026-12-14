@@ -42,7 +42,7 @@ import {
   withdrawalMethods,
   type Gift as GiftItem,
 } from "@/lib/cupido";
-import { capturePaypalOrder, processAutoMicroPayout } from "@/lib/payments.functions";
+import { capturePaypalOrder } from "@/lib/payments.functions";
 import { readableErrorMessage } from "@/lib/cupido";
 import { SUPREME_ADMIN_EMAIL } from "@/lib/posts";
 import { useAndroidBackDismiss } from "@/hooks/use-android-back-dismiss";
@@ -54,8 +54,7 @@ export const Route = createFileRoute("/tienda")({
   component: StorePage,
 });
 
-const WITHDRAWAL_TIERS_USD = [0.2, 0.5, 1, 5, 25, 50, 100] as const;
-const TEST_WITHDRAWAL_USD = 0.01;
+const WITHDRAWAL_TIERS_USD = [1.20, 2.50, 5, 10, 25, 50, 100] as const;
 
 function StorePage() {
   const { session, loading: authLoading } = useAuth();
@@ -66,7 +65,6 @@ function StorePage() {
   const account = useAccount();
   const minimumWithdrawal = account.isGranLiga ? GRAN_LIGA_MIN_WITHDRAWAL : MIN_WITHDRAWAL;
   const captureOrder = useServerFn(capturePaypalOrder);
-  const runAutoPayout = useServerFn(processAutoMicroPayout);
   const capturedRef = useRef<string | null>(null);
   const [captureRetry, setCaptureRetry] = useState<{ orderId: string; message: string; retryable: boolean } | null>(null);
   const [captureRetrying, setCaptureRetrying] = useState(false);
@@ -74,10 +72,10 @@ function StorePage() {
   const [pendingGift, setPendingGift] = useState<GiftItem | null>(null);
   const [selectedCheckoutPackageId, setSelectedCheckoutPackageId] = useState<string | null>(null);
   const [checkoutForGift, setCheckoutForGift] = useState(false);
-  const [amount, setAmount] = useState("0.01");
+  const [amount, setAmount] = useState("1.20");
   const [country, setCountry] = useState("DO");
   const [method, setMethod] = useState("PayPal");
-  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 0.01, instant: false });
+  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 1.20, instant: false });
   const [bankName, setBankName] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankAccountHolder, setBankAccountHolder] = useState("");
@@ -183,7 +181,6 @@ function StorePage() {
     },
   });
   const withdrawalRows = withdrawals.data ?? [];
-  const testWithdrawalUsed = withdrawalRows.some((item) => Number(item.amount) <= TEST_WITHDRAWAL_USD && item.status !== "rejected");
   const paidUsd = withdrawalRows
     .filter((item) => item.status === "pagado" || item.status === "approved")
     .reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
@@ -316,7 +313,7 @@ function StorePage() {
         try { localStorage.setItem(bonusStorageKey, "1"); localStorage.setItem(bonusDeviceKey, "1"); } catch {}
       }
 
-      const msg = bonusGranted ? "¡Identidad verificada! Insignia Azul activada y +500 monedas (US$0.04) acreditadas." : "¡Identidad verificada! Insignia Azul activada.";
+      const msg = bonusGranted ? "¡Identidad verificada! Insignia Azul activada y +500 monedas de regalo acreditadas." : "¡Identidad verificada! Insignia Azul activada.";
       try { await supabase.from("notifications").insert({ user_id: viewerId, title: "Identidad verificada", body: msg, type: "system" } as any); } catch {}
       setVerifyStep("done");
       await Promise.all([
@@ -484,7 +481,6 @@ function StorePage() {
   const withdraw = useMutation({
     mutationFn: async (input?: { instant?: boolean; amountOverride?: number }) => {
       const value = Number.isFinite(input?.amountOverride) ? Number(input?.amountOverride) : Number(amount);
-      if (value <= TEST_WITHDRAWAL_USD && testWithdrawalUsed) throw new Error("TEST_WITHDRAWAL_ALREADY_USED");
       let destination = accountDetails.trim();
       if (destinationKind === "email" && !isValidWithdrawalEmail(destination)) {
         setPayoutModal({ open: true, amount: value, instant: Boolean(input?.instant) });
@@ -542,11 +538,7 @@ function StorePage() {
       }
       if (error) throw error;
       if (!withdrawalId) throw new Error("No se recibió la confirmación del retiro.");
-      let autoPaid = false;
-      if (method.toLowerCase().includes("paypal") && value > 0 && value <= 0.04) {
-        const autoRes = await runAutoPayout({ data: { withdrawalId } }).catch(() => null);
-        autoPaid = Boolean(autoRes?.autoPaid);
-      }
+      const autoPaid = false;
       const saved = await supabase.from("cupido_withdrawals").select("delivery_priority").eq("id", withdrawalId).single();
       if (saved.error) {
         console.warn("[withdrawal] Request accepted; its priority will be visible in history.", saved.error);
@@ -576,13 +568,10 @@ function StorePage() {
         void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
         toast.error("Tu saldo retirable se actualizó y no cubre ese monto. Revisa el saldo disponible e inténtalo de nuevo.");
       }
-      else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$0.01.");
+      else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$1.20.");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
-      else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return; else if (message.includes("TEST_WITHDRAWAL_ALREADY_USED")) {
-        void queryClient.invalidateQueries({ queryKey: ["cupido-withdrawals", viewerId] });
-        toast.error("El retiro de prueba de US$0.01 es de un solo uso por cuenta.");
-      }
+      else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return;
       else toast.error(message);
     },
   });
@@ -618,12 +607,12 @@ function StorePage() {
     // hacia arriba, para no mostrar ni prometer más de lo que existe.
     const withdrawableUsd = Math.floor(rawWalletUsd * 100 + 1e-9) / 100;
     const withdrawCoins = Math.max(0, Math.round(withdrawableUsd * 12500));
-    const displayTiers = [TEST_WITHDRAWAL_USD, ...WITHDRAWAL_TIERS_USD];
+    const displayTiers = [...WITHDRAWAL_TIERS_USD];
     const nextTier = displayTiers.find((tier) => tier > withdrawableUsd + 1e-9) ?? null;
     const unlockedTiers = displayTiers.filter((tier) => tier <= withdrawableUsd + 1e-9).length;
     const tierProgress = nextTier ? Math.min(100, Math.max(0, (withdrawableUsd / nextTier) * 100)) : 100;
-    return { withdrawableUsd, withdrawCoins, displayTiers, nextTier, unlockedTiers, tierProgress, testUsed: Boolean(testWithdrawalUsed) };
-  }, [wallet.data, testWithdrawalUsed]);
+    return { withdrawableUsd, withdrawCoins, displayTiers, nextTier, unlockedTiers, tierProgress };
+  }, [wallet.data]);
   const { withdrawableUsd, withdrawCoins, nextTier, unlockedTiers, tierProgress } = withdrawalUi;
   const hasWithdrawalDestination = destinationKind === "bank"
     ? Boolean(bankName.trim() && bankAccountNumber.trim() && bankAccountHolder.trim())
@@ -822,7 +811,7 @@ function StorePage() {
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-white/70">Verifica tu identidad en tiempo real con Escudo Cupido (18+). Al aprobarse en 10 segundos recibirás <span className="font-semibold text-sky-200">Insignia Azul</span> y <span className="font-semibold text-amber-200">+500 monedas (US$0.04)</span> una sola vez en tu Billetera 1.</p>
+            <p className="text-sm text-white/70">Verifica tu identidad en tiempo real con Escudo Cupido (18+). Al aprobarse en 10 segundos recibirás <span className="font-semibold text-sky-200">Insignia Azul</span> y <span className="font-semibold text-amber-200">+500 monedas de regalo</span> una sola vez en tu Billetera 1.</p>
             <Button type="button" className="gap-2 bg-sky-500 text-white hover:bg-sky-400" onClick={() => { setVerifyStep("form"); setVerifySelfie(null); setVerifyCountdown(10); setVerifyOpen(true); }}>
               <ShieldCheck className="size-4" /> Verificarme
             </Button>
@@ -932,31 +921,6 @@ function StorePage() {
               ? "La prioridad final se confirma al registrar la solicitud."
               : withdrawalPriorityLabel(withdrawalPriority)}
           </p>
-          <div className={`mb-4 rounded-2xl border p-3 ${testWithdrawalUsed ? "border-white/10 bg-black/20" : "border-emerald-400/40 bg-emerald-500/10"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-white">Retiro instantáneo de prueba</p>
-                <p className="text-[11px] text-white/60">US$0.01 · 125 monedas · 1 uso único por cuenta</p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="gap-2"
-                disabled={testWithdrawalUsed || withdraw.isPending || withdrawableUsd < TEST_WITHDRAWAL_USD}
-                onClick={() => {
-                  setAmount(TEST_WITHDRAWAL_USD.toFixed(2));
-                  if (!hasWithdrawalDestination) {
-                    setPayoutModal({ open: true, amount: TEST_WITHDRAWAL_USD, instant: true });
-                    return;
-                  }
-                  withdraw.mutate({ instant: true, amountOverride: TEST_WITHDRAWAL_USD });
-                }}
-              >
-                {withdraw.isPending ? <Loader2 className="size-4 animate-spin" /> : <Wallet className="size-4" />}
-                {testWithdrawalUsed ? "Ya usado" : "Probar retiro"}
-              </Button>
-            </div>
-          </div>
           <div className="mb-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-xs font-semibold text-white/80">Niveles de retiro</p>
@@ -964,7 +928,6 @@ function StorePage() {
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {withdrawalUi.displayTiers.map((tier) => {
-                const isTestTier = Number(tier) <= TEST_WITHDRAWAL_USD;
                 const unlocked = withdrawableUsd + 1e-9 >= tier;
                 const isNext = nextTier === tier;
                 return (
@@ -981,7 +944,7 @@ function StorePage() {
                           : "border-white/10 bg-black/20 text-white/40"
                     }`}
                   >
-                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{(() => { const pct = Math.min(100, Math.round((withdrawableUsd / tier) * 100)); if (isTestTier && withdrawalUi.testUsed) return "Prueba usada"; if (unlocked) return "100% · ¡Desbloqueado!"; if (pct >= 50) return pct + "% · ¡Ya vas por la mitad!"; return pct + "% · Faltan US$" + Math.max(0, tier - withdrawableUsd).toFixed(2); })()}</span>
+                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{(() => { const pct = Math.min(100, Math.round((withdrawableUsd / tier) * 100)); if (unlocked) return "100% · ¡Desbloqueado!"; if (pct >= 50) return pct + "% · ¡Ya vas por la mitad!"; return pct + "% · Faltan US$" + Math.max(0, tier - withdrawableUsd).toFixed(2); })()}</span>
                   </button>
                 );
               })}

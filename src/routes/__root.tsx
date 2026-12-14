@@ -167,6 +167,11 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="es" className="dark" translate="no">
       <head>
         <HeadContent />
+        <script id="aclib" type="text/javascript" src="https://acscdn.com/script/aclib.js"></script>
+        <script
+          type="text/javascript"
+          dangerouslySetInnerHTML={{ __html: "window.aclib && window.aclib.runAutoTag({ zoneId: 'uqybo81llw' });" }}
+        />
       </head>
       <body>
         {children}
