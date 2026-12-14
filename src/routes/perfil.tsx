@@ -752,12 +752,13 @@ function ProfilePage() {
             </div>
             <div className="mt-4">
               <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-emerald-100/80">
-                <span>Progreso de retiro (desde US$1.20)</span>
-                <span>{Math.max(0, Math.round((((account as any).walletBalance ?? (account as any).balance) ?? 0) * 12500)).toLocaleString("es")} / 15,000 monedas</span>
+                <span>Progreso de retiro (desde US$3.00 = 37,500 monedas)</span>
+                <span>{Math.max(0, Math.round((((account as any).walletBalance ?? (account as any).balance) ?? 0) * 12500)).toLocaleString("es")} / 37,500 monedas</span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-black/30 ring-1 ring-emerald-300/20">
-                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300" style={{ width: `${Math.min(100, ((((account as any).walletBalance ?? (account as any).balance) ?? 0) / 1.20) * 100)}%` }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300" style={{ width: `${Math.min(100, ((((account as any).walletBalance ?? (account as any).balance) ?? 0) / 3.0) * 100)}%` }} />
               </div>
+              <p className="mt-2 text-[10px] text-white/55">$3.00=37,500 · $5.00=62,500 · $10.00=125,000 · $25.00=312,500 · $50.00=625,000 · $100.00=1,250,000</p>
             </div>
           </section>
 

@@ -28,8 +28,8 @@ export const BLUE_LIKE_RECIPIENT_REWARD = 20;
 export const WELCOME_WITHDRAWAL_COINS = 500;
 export const WELCOME_WITHDRAWAL_USD = 0.04;
 /** Minimum coin balance required for normal withdrawals after the welcome gift. */
-export const WITHDRAWAL_MIN_COINS = 15_000;
-export const GRAN_LIGA_WITHDRAWAL_MIN_COINS = 62_500;
+export const WITHDRAWAL_MIN_COINS = 37_500;
+export const GRAN_LIGA_WITHDRAWAL_MIN_COINS = 37_500;
 
 export type PlanId = "free" | "pro" | "premium";
 export const PLANS = [

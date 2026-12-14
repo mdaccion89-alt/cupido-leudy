@@ -54,7 +54,15 @@ export const Route = createFileRoute("/tienda")({
   component: StorePage,
 });
 
-const WITHDRAWAL_TIERS_USD = [1.20, 2.50, 5, 10, 25, 50, 100] as const;
+const WITHDRAWAL_TIERS_USD = [3, 5, 10, 25, 50, 100] as const;
+const WITHDRAWAL_TIER_COINS: Record<number, number> = {
+  3: 37_500,
+  5: 62_500,
+  10: 125_000,
+  25: 312_500,
+  50: 625_000,
+  100: 1_250_000,
+};
 
 function StorePage() {
   const { session, loading: authLoading } = useAuth();
@@ -72,10 +80,10 @@ function StorePage() {
   const [pendingGift, setPendingGift] = useState<GiftItem | null>(null);
   const [selectedCheckoutPackageId, setSelectedCheckoutPackageId] = useState<string | null>(null);
   const [checkoutForGift, setCheckoutForGift] = useState(false);
-  const [amount, setAmount] = useState("1.20");
+  const [amount, setAmount] = useState("3.00");
   const [country, setCountry] = useState("DO");
   const [method, setMethod] = useState("PayPal");
-  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 1.20, instant: false });
+  const [accountDetails, setAccountDetails] = useState(""); const [payoutModal, setPayoutModal] = useState<{ open: boolean; amount: number; instant: boolean }>({ open: false, amount: 3.00, instant: false });
   const [bankName, setBankName] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankAccountHolder, setBankAccountHolder] = useState("");
@@ -568,7 +576,7 @@ function StorePage() {
         void queryClient.invalidateQueries({ queryKey: ["cupido-wallet", viewerId] });
         toast.error("Tu saldo retirable se actualizó y no cubre ese monto. Revisa el saldo disponible e inténtalo de nuevo.");
       }
-      else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01")) toast.error("El monto mínimo de retiro es US$1.20.");
+      else if (message.includes("MINIMUM_WITHDRAWAL_USD_0_01") || message.includes("MINIMUM_WITHDRAWAL")) toast.error("El monto mínimo de retiro es US$3.00 (37,500 monedas).");
       else if (message.includes("INVALID_WITHDRAWAL_AMOUNT")) toast.error("El monto debe ser válido y tener como máximo dos decimales.");
       else if (message.includes("INSTANT_DAILY_LIMIT_REACHED")) toast.error("El retiro instantáneo ya se usó hoy. Usa la solicitud normal para tu próximo retiro.");
       else if (message.includes("PAYOUT_DETAILS_MODAL_OPENED")) return;
@@ -916,6 +924,7 @@ function StorePage() {
             </div>
           </div>
             <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Tus recompensas se convierten en saldo retirable: cada 125 monedas suman US$0.01 a tu saldo disponible. Los niveles se desbloquean solos al alcanzar el monto.</p>
+            <p className="mb-3 text-[11px] leading-relaxed text-amber-100/70">Equivalencia: $3.00 = 37,500 · $5.00 = 62,500 · $10.00 = 125,000 · $25.00 = 312,500 · $50.00 = 625,000 · $100.00 = 1,250,000 monedas.</p>
           <p className="mb-4 rounded-xl border border-amber-300/20 bg-amber-400/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100" aria-live="polite">
             {withdrawals.isLoading || withdrawals.isError
               ? "La prioridad final se confirma al registrar la solicitud."
@@ -944,7 +953,7 @@ function StorePage() {
                           : "border-white/10 bg-black/20 text-white/40"
                     }`}
                   >
-                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{(() => { const pct = Math.min(100, Math.round((withdrawableUsd / tier) * 100)); if (unlocked) return "100% · ¡Desbloqueado!"; if (pct >= 50) return pct + "% · ¡Ya vas por la mitad!"; return pct + "% · Faltan US$" + Math.max(0, tier - withdrawableUsd).toFixed(2); })()}</span>
+                    <span className="mb-1 flex w-full items-center justify-between gap-1"><PayPalLogo className="h-3.5 w-12 shrink-0" />{!unlocked && <LockKeyhole className="size-3.5 shrink-0 opacity-75" />}</span><span className="block truncate text-sm font-black">US${tier.toFixed(2)}</span><span className="block truncate text-[10px] text-amber-100/75">{(WITHDRAWAL_TIER_COINS[tier] ?? Math.round(tier * 12500)).toLocaleString("es")} monedas</span><span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-[#FFD700] transition-all" style={{ width: `${Math.min(100, Math.round((withdrawableUsd / tier) * 100))}%` }} /></span><span className="mt-1 block truncate text-[10px] leading-tight opacity-90">{(() => { const pct = Math.min(100, Math.round((withdrawableUsd / tier) * 100)); if (unlocked) return "100% · ¡Desbloqueado!"; if (pct >= 50) return pct + "% · ¡Ya vas por la mitad!"; return pct + "% · Faltan US$" + Math.max(0, tier - withdrawableUsd).toFixed(2); })()}</span>
                   </button>
                 );
               })}

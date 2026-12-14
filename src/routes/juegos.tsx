@@ -27,6 +27,7 @@ const offerwallDb = supabase as unknown as { from: (table: string) => any };
 
 type OfferwallCompletion = { id?: string | number | null; provider?: string | null; campaign_name?: string | null; coins?: number | string | null; payout?: number | string | null; status?: string | null; created_at?: string | null; };
 type OfferwallLinks = { cpaleadUrl: string; cpxUrl: string };
+type LeaderRow = { user_id?: string | null; display_name?: string | null; avatar_url?: string | null; tasks_completed?: number | string | null; coins_earned?: number | string | null; rank?: number | string | null };
 type ProviderBrand = { name: string; description: string; logoUrl: string; enabled: boolean };
 type CupidoTask = { id: string; label: string; reward: number; url: string; description: string; enabled: boolean };
 
@@ -185,6 +186,26 @@ function JuegosPage() {
       return (Array.isArray(data) ? data : []) as unknown as TransparencyRow[];
     },
   });
+
+  const weeklyRanking = useQuery({
+    queryKey: ["weekly-tasks-leaderboard"],
+    queryFn: async () => {
+      const { data, error } = await rpcClient.rpc("get_weekly_tasks_leaderboard");
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as unknown as LeaderRow[];
+    },
+    refetchInterval: 30_000,
+  });
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`weekly-ranking-${account.userId ?? "guest"}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "credit_transactions" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["weekly-tasks-leaderboard"] });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [queryClient, account.userId]);
 
   const cpaLeadUrl = withSubId(offerwallLinks.data?.cpaleadUrl || DEFAULT_CPALEAD_URL, session?.user?.id ?? "");
   const brands = offerwallLinks.data?.branding ?? DEFAULT_PROVIDER_BRANDS;
@@ -685,6 +706,47 @@ function JuegosPage() {
         )}
       </section>
 
+      <section className="mt-6 rounded-3xl border border-amber-300/20 bg-[linear-gradient(160deg,rgba(251,191,36,0.10),rgba(255,255,255,0.03))] p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Trophy className="size-5 text-amber-300" />
+            <h2 className="font-display text-xl text-white">Ranking Semanal Top 3</h2>
+          </div>
+          <span className="rounded-full bg-amber-400/15 px-2 py-1 text-[10px] font-bold text-amber-100">Tiempo real</span>
+        </div>
+        <p className="mb-3 text-xs text-white/65">Premio semanal: <span className="font-semibold text-amber-200">100,000 monedas</span> al Top 1 con mínimo <span className="font-semibold text-white">15 tareas reales completadas</span>.</p>
+        {weeklyRanking.isLoading ? (
+          <p className="text-sm text-muted-foreground">Cargando ranking...</p>
+        ) : weeklyRanking.isError ? (
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El ranking se activará cuando el servidor tenga la función de leaderboard.</p>
+        ) : !weeklyRanking.data?.length ? (
+          <p className="text-sm text-muted-foreground">Aún no hay participantes esta semana. Completa tareas reales para entrar al Top 3.</p>
+        ) : (
+          <ul className="space-y-2">
+            {weeklyRanking.data.slice(0, 3).map((row, index) => {
+              const rank = Number(row.rank ?? index + 1);
+              const tasks = Number(row.tasks_completed ?? 0);
+              const coins = Number(row.coins_earned ?? 0);
+              const eligible = tasks >= 15;
+              return (
+                <li key={`${row.user_id ?? "u"}-${index}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-black ${rank === 1 ? "bg-amber-400 text-black" : rank === 2 ? "bg-zinc-200 text-black" : "bg-orange-300 text-black"}`}>{rank}</span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">{row.display_name?.trim() || "Usuario"}</p>
+                      <p className="text-[11px] text-white/55">{tasks} tareas reales · {coins.toLocaleString("es")} monedas</p>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${eligible ? "bg-emerald-400/15 text-emerald-200" : "bg-white/10 text-white/55"}`}>
+                    {rank === 1 ? (eligible ? "Premio listo" : "Faltan tareas") : eligible ? "Elegible" : `${Math.max(0, 15 - tasks)} faltan`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.04] p-5">
         <div className="mb-3 flex items-center gap-2">
           <Sparkles className="size-5 text-emerald-300" />
@@ -692,7 +754,7 @@ function JuegosPage() {
         </div>
         <p className="mb-3 text-xs text-muted-foreground">Movimientos recientes de tu cuenta y retiros pagados (datos anonimizados).</p>
         {transparency.isLoading ? (
-          <p className="text-sm text-muted-foreground">Cargando movimientos…</p>
+          <p className="text-sm text-muted-foreground">Cargando movimientos.</p>
         ) : transparency.isError ? (
           <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white/60">El panel de transparencia se activará al aplicar el módulo en el servidor.</p>
         ) : !transparency.data?.length ? (

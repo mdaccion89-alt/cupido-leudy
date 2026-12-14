@@ -292,8 +292,8 @@ export type Gift = {
   imageIndex: number;
 };
 
-export const MIN_WITHDRAWAL = 1.20;
-export const GRAN_LIGA_MIN_WITHDRAWAL = 1.20;
+export const MIN_WITHDRAWAL = 3.00;
+export const GRAN_LIGA_MIN_WITHDRAWAL = 3.00;
 
 export const WITHDRAWAL_METHODS: Record<string, readonly string[]> = {
   DO: ["PayPal", "Payoneer", "Zelle", "Transferencia bancaria / Banco RD", "Binance / USDT"],

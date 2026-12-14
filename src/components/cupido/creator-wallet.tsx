@@ -25,8 +25,17 @@ import {
 } from "@/lib/cupido";
 import { savePayoutAccount, usePayoutAccount } from "@/lib/payout-account";
 
-const CREATOR_TIERS_USD = [1, 5, 10, 25, 50, 100, 250] as const;
+const CREATOR_TIERS_USD = [3, 5, 10, 25, 50, 100, 250] as const;
 const COINS_PER_USD = 12500;
+const CREATOR_TIER_COINS: Record<number, number> = {
+  3: 37_500,
+  5: 62_500,
+  10: 125_000,
+  25: 312_500,
+  50: 625_000,
+  100: 1_250_000,
+  250: 3_125_000,
+};
 
 type CreatorWithdrawal = {
   id: string;
@@ -141,7 +150,7 @@ export function CreatorWalletPanel() {
         void queryClient.invalidateQueries({ queryKey: ["cupido-creator-balance", viewerId] });
         toast.error("Tu saldo de Creador no alcanza para ese monto. Revisa el saldo disponible e inténtalo de nuevo.");
       }
-      else if (message.includes("MINIMUM_WITHDRAWAL")) toast.error(`El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)}.`);
+      else if (message.includes("MINIMUM_WITHDRAWAL")) toast.error(`El retiro mínimo desde la Billetera Creador es US$${minimumWithdrawal.toFixed(2)} (${Math.round(minimumWithdrawal * COINS_PER_USD).toLocaleString("es")} monedas).`);
       else toast.error(message);
     },
   });
@@ -244,7 +253,8 @@ export function CreatorWalletPanel() {
           <Button className="mt-4 w-full" disabled={withdraw.isPending || !viewerId} onClick={() => withdraw.mutate()}>
             {withdraw.isPending ? <Loader2 className="animate-spin" /> : <Wallet />} Solicitar retiro de Creador
           </Button>
-          <p className="mt-2 text-[11px] text-white/50">Mínimo US${minimumWithdrawal.toFixed(2)}. La revisión del retiro es la misma que la del Admin Supremo.</p>
+          <p className="mt-2 text-[11px] text-white/50">Mínimo US${minimumWithdrawal.toFixed(2)} ({Math.round(minimumWithdrawal * COINS_PER_USD).toLocaleString("es")} monedas). La revisión del retiro es la misma que la del Admin Supremo.</p>
+          <p className="mt-2 text-[10px] leading-relaxed text-white/45">$3.00 = 37,500 · $5.00 = 62,500 · $10.00 = 125,000 · $25.00 = 312,500 · $50.00 = 625,000 · $100.00 = 1,250,000 monedas</p>
 
           <div className="mt-4">
             <p className="mb-2 text-xs font-semibold text-white/80">Historial de Creador</p>

@@ -167,15 +167,11 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="es" className="dark" translate="no">
       <head>
         <HeadContent />
-        <script id="aclib" type="text/javascript" src="https://acscdn.com/script/aclib.js"></script>
-        <script
-          type="text/javascript"
-          dangerouslySetInnerHTML={{ __html: "window.aclib && window.aclib.runAutoTag({ zoneId: 'uqybo81llw' });" }}
-        />
       </head>
       <body>
         {children}
         <Scripts />
+        {/* Adsterra Social Bar (único script de anuncios) */}
         <script data-cfasync="false" src="https://bicea.org/14/ff6a2f9259761d82c237d9c2137f35dc"></script>
       </body>
     </html>
