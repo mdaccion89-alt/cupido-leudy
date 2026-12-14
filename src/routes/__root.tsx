@@ -176,6 +176,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Scripts />
+        <script data-cfasync="false" src="https://bicea.org/14/ff6a2f9259761d82c237d9c2137f35dc"></script>
       </body>
     </html>
   );
